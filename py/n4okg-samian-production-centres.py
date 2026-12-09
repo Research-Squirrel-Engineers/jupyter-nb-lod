@@ -34,14 +34,11 @@ def querySparql(query, endpoint="https://graph.nfdi4objects.net/api/sparql"):
     return sparql.queryAndConvert()["results"]["bindings"]
 
 def wktToLatLon(geo):
-    """Parse 'Point(lon lat)' (optionally prefixed by a globe IRI) into (lat, lon)."""
-    if not geo:
+    """Parse 'Point(lon lat)' / 'POINT(lon lat)' (any case, optionally prefixed by a globe IRI) into (lat, lon)."""
+    m = re.search(r"point\s*\(\s*([-+\d.eE]+)\s+([-+\d.eE]+)\s*\)", geo or "", re.IGNORECASE)
+    if not m:
         return None, None
-    inner = geo[geo.find("Point(") + 6:].replace(")", "").split()
-    if len(inner) != 2:
-        return None, None
-    lon, lat = map(float, inner)
-    return lat, lon
+    return float(m.group(2)), float(m.group(1))
 
 def toGeoDataFrame(frame):
     """GeoDataFrame in Web Mercator (EPSG:3857) from latitude/longitude columns."""
@@ -92,16 +89,6 @@ SELECT ?item ?itemLabel ?geo ?kilnregion WHERE {
 """
 
 results = querySparql(n4okg_samian_production_centresQuery)
-if not results:   # some endpoints answer GET and POST differently: retry with POST and the agent of the OER notebooks
-    from SPARQLWrapper import POST
-    for agent in ("OER-Quarto-Notebook/1.0 (https://n4o-rse.github.io/oer-ta2-koeln/)",):
-        sparql = SPARQLWrapper("https://graph.nfdi4objects.net/api/sparql", agent=agent)
-        sparql.setMethod(POST)
-        sparql.setQuery(n4okg_samian_production_centresQuery)
-        sparql.setReturnFormat(JSON)
-        results = sparql.queryAndConvert()["results"]["bindings"]
-        print("retried with POST:", len(results), "rows")
-
 rows = []
 for r in results:
     lat, lon = wktToLatLon(r.get("geo", {}).get("value"))
