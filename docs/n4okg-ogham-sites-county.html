@@ -7521,12 +7521,60 @@ body.jp-Notebook h2 { margin-top: 36px; padding-bottom: 6px; border-bottom: 2px 
 .jp-InputArea { border: 1px solid #e6dccb; border-radius: 6px; }
 .jp-MarkdownCell .jp-InputArea, .jp-MarkdownCell .jp-Cell-inputWrapper, .jp-OutputArea-child { border: none !important; }
 .jp-OutputArea-output, .jp-RenderedImage { overflow: visible !important; }
+.rse-dl { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 2px 0 18px; font-size: 13px; color: #6b5d4f; }
+.rse-dl button { font: inherit; color: #9a3412; background: #fff; border: 1px solid #9a3412; border-radius: 6px; padding: 1px 10px; cursor: pointer; }
+.rse-dl span { font-style: italic; }
+.jp-RenderedSVG svg { max-width: 100%; height: auto; border: 1px solid #e6dccb; border-radius: 8px; }
 .rse-nav { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center;
   margin: 0 -20px; padding: 10px 20px; background: #f7f1e6; border-bottom: 1px solid #e6dccb; font-size: 14px; color: #6b5d4f; }
 .rse-nav a { color: #9a3412; text-decoration: none; } .rse-nav a:hover { text-decoration: underline; }
 .rse-nav button { font: inherit; color: #9a3412; background: #fff; border: 1px solid #9a3412; border-radius: 6px; padding: 2px 10px; cursor: pointer; }
 .rse-nav span { margin-left: auto; }
-</style><!--/rse-css--></head>
+</style><script>
+(function () {
+  var STEM = "n4okg-ogham-sites-county";
+  function save(href, name) { var a = document.createElement("a"); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+  function saveBlob(blob, name) { var url = URL.createObjectURL(blob); save(url, name); setTimeout(function () { URL.revokeObjectURL(url); }, 2000); }
+  function svgText(svg) { return new XMLSerializer().serializeToString(svg); }
+  function svgToPng(svg, scale, done) {
+    var vb = svg.viewBox.baseVal, w = vb && vb.width ? vb.width : svg.getBoundingClientRect().width, h = vb && vb.height ? vb.height : svg.getBoundingClientRect().height;
+    var img = new Image();
+    img.onload = function () {
+      var c = document.createElement("canvas"); c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+      var ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(done, "image/png");
+    };
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgText(svg));
+  }
+  function imgToPng(img, scale, done) {
+    var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    var c = document.createElement("canvas"); c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+    var ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+    c.toBlob(done, "image/png");
+  }
+  function addButtons() {
+    var boxes = document.querySelectorAll(".jp-RenderedImage, .jp-RenderedSVG");
+    boxes.forEach(function (box, i) {
+      var n = i + 1, name = STEM + "-figure-" + n, bar = document.createElement("div"); bar.className = "rse-dl";
+      function button(label, fn) { var b = document.createElement("button"); b.type = "button"; b.textContent = label; b.onclick = fn; bar.appendChild(b); }
+      var img = box.querySelector("img"), svg = box.querySelector("svg");
+      bar.appendChild(document.createTextNode("Download figure " + n + ": "));
+      if (img && img.src.indexOf("data:image/svg+xml") === 0) {
+        button("SVG", function () { save(img.src, name + ".svg"); });
+        button("PNG", function () { imgToPng(img, 3, function (blob) { saveBlob(blob, name + ".png"); }); });
+      } else if (svg) {
+        button("SVG", function () { saveBlob(new Blob([svgText(svg)], { type: "image/svg+xml" }), name + ".svg"); });
+        button("PNG", function () { svgToPng(svg, 3, function (blob) { saveBlob(blob, name + ".png"); }); });
+      } else if (img) {
+        button("PNG", function () { save(img.src, name + ".png"); });
+        var note = document.createElement("span"); note.textContent = "SVG after executing the notebook again"; bar.appendChild(note);
+      }
+      box.parentNode.insertBefore(bar, box.nextSibling);
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addButtons); else addButtons();
+})();
+</script><!--/rse-css--></head>
 <body class="hide-code jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light"><!--rse-nav--><nav class="rse-nav"><a href="index.html">&larr; Index</a><a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/notebooks/n4okg-ogham-sites-county.ipynb">Notebook on GitHub</a><button type="button" onclick="document.body.classList.toggle('hide-code')">Show / hide code</button></nav><!--/rse-nav-->
 <main>
 <div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=d8eecf0f">

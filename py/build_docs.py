@@ -100,6 +100,10 @@ body.jp-Notebook h2 { margin-top: 36px; padding-bottom: 6px; border-bottom: 2px 
 .jp-InputArea { border: 1px solid #e6dccb; border-radius: 6px; }
 .jp-MarkdownCell .jp-InputArea, .jp-MarkdownCell .jp-Cell-inputWrapper, .jp-OutputArea-child { border: none !important; }
 .jp-OutputArea-output, .jp-RenderedImage { overflow: visible !important; }
+.rse-dl { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 2px 0 18px; font-size: 13px; color: #6b5d4f; }
+.rse-dl button { font: inherit; color: #9a3412; background: #fff; border: 1px solid #9a3412; border-radius: 6px; padding: 1px 10px; cursor: pointer; }
+.rse-dl span { font-style: italic; }
+.jp-RenderedSVG svg { max-width: 100%; height: auto; border: 1px solid #e6dccb; border-radius: 8px; }
 .rse-nav { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center;
   margin: 0 -20px; padding: 10px 20px; background: #f7f1e6; border-bottom: 1px solid #e6dccb; font-size: 14px; color: #6b5d4f; }
 .rse-nav a { color: #9a3412; text-decoration: none; } .rse-nav a:hover { text-decoration: underline; }
@@ -124,11 +128,62 @@ def first_heading(stem):
 
 MARK_CSS = ("<!--rse-css-->", "<!--/rse-css-->")
 MARK_NAV = ("<!--rse-nav-->", "<!--/rse-nav-->")
-USER_AGENT_CELL = (
-    "# OpenStreetMap blocks tile requests without an identifying User-Agent\n"
+SETUP_CELL = (
+    "# hidden setup cell (only in memory): identifying tile User-Agent, figures as PNG and SVG\n"
     "try:\n    import contextily as ctx\n"
     "    ctx.tile.USER_AGENT = 'jupyter-nb-lod/0.3 (https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod)'\n"
+    "except Exception:\n    pass\n"
+    "try:\n    from matplotlib_inline.backend_inline import set_matplotlib_formats\n"
+    "    set_matplotlib_formats('png', 'svg')\n"
+    "    import matplotlib as mpl\n    mpl.rcParams['svg.hashsalt'] = 'jupyter-nb-lod'\n"
     "except Exception:\n    pass\n")
+
+# Download buttons below every figure: PNG (and SVG where the page contains the vector figure)
+PAGE_JS = """<script>
+(function () {
+  var STEM = "__STEM__";
+  function save(href, name) { var a = document.createElement("a"); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+  function saveBlob(blob, name) { var url = URL.createObjectURL(blob); save(url, name); setTimeout(function () { URL.revokeObjectURL(url); }, 2000); }
+  function svgText(svg) { return new XMLSerializer().serializeToString(svg); }
+  function svgToPng(svg, scale, done) {
+    var vb = svg.viewBox.baseVal, w = vb && vb.width ? vb.width : svg.getBoundingClientRect().width, h = vb && vb.height ? vb.height : svg.getBoundingClientRect().height;
+    var img = new Image();
+    img.onload = function () {
+      var c = document.createElement("canvas"); c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+      var ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(done, "image/png");
+    };
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgText(svg));
+  }
+  function imgToPng(img, scale, done) {
+    var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    var c = document.createElement("canvas"); c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+    var ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+    c.toBlob(done, "image/png");
+  }
+  function addButtons() {
+    var boxes = document.querySelectorAll(".jp-RenderedImage, .jp-RenderedSVG");
+    boxes.forEach(function (box, i) {
+      var n = i + 1, name = STEM + "-figure-" + n, bar = document.createElement("div"); bar.className = "rse-dl";
+      function button(label, fn) { var b = document.createElement("button"); b.type = "button"; b.textContent = label; b.onclick = fn; bar.appendChild(b); }
+      var img = box.querySelector("img"), svg = box.querySelector("svg");
+      bar.appendChild(document.createTextNode("Download figure " + n + ": "));
+      if (img && img.src.indexOf("data:image/svg+xml") === 0) {
+        button("SVG", function () { save(img.src, name + ".svg"); });
+        button("PNG", function () { imgToPng(img, 3, function (blob) { saveBlob(blob, name + ".png"); }); });
+      } else if (svg) {
+        button("SVG", function () { saveBlob(new Blob([svgText(svg)], { type: "image/svg+xml" }), name + ".svg"); });
+        button("PNG", function () { svgToPng(svg, 3, function (blob) { saveBlob(blob, name + ".png"); }); });
+      } else if (img) {
+        button("PNG", function () { save(img.src, name + ".png"); });
+        var note = document.createElement("span"); note.textContent = "SVG after executing the notebook again"; bar.appendChild(note);
+      }
+      box.parentNode.insertBefore(bar, box.nextSibling);
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addButtons); else addButtons();
+})();
+</script>"""
 
 
 def restyle(page, stem, when=None):
@@ -141,7 +196,7 @@ def restyle(page, stem, when=None):
     if "hide-code" not in tag:  # code cells are folded by default
         new = tag.replace('class="', 'class="hide-code ', 1) if 'class="' in tag else tag[:-1] + ' class="jp-Notebook hide-code">'
         page = page.replace(tag, new, 1)
-    page = page.replace("</head>", MARK_CSS[0] + PAGE_CSS + MARK_CSS[1] + "</head>", 1)
+    page = page.replace("</head>", MARK_CSS[0] + PAGE_CSS + PAGE_JS.replace("__STEM__", stem) + MARK_CSS[1] + "</head>", 1)
     nav = NAV.format(repo=REPO_URL, stem=stem, when=f"<span>executed {when}</span>" if when else "")
     return re.sub(r"(<body\b[^>]*>)", lambda m: m.group(1) + MARK_NAV[0] + nav + MARK_NAV[1], page, count=1, flags=re.S)
 
@@ -160,7 +215,7 @@ def execute_and_export(stem, timeout):
     from nbconvert.preprocessors import TagRemovePreprocessor
 
     nb = nbformat.read(NB_DIR / f"{stem}.ipynb", as_version=4)
-    nb.cells.insert(0, nbformat.v4.new_code_cell(USER_AGENT_CELL, metadata={"tags": ["remove_cell"]}))  # only in memory
+    nb.cells.insert(0, nbformat.v4.new_code_cell(SETUP_CELL, metadata={"tags": ["remove_cell"]}))  # only in memory
     NotebookClient(nb, timeout=timeout, kernel_name="python3", resources={"metadata": {"path": str(NB_DIR)}}).execute()
     exporter = HTMLExporter(template_name="lab")
     exporter.register_preprocessor(TagRemovePreprocessor(remove_cell_tags={"remove_cell"}), enabled=True)

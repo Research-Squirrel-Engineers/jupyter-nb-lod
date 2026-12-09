@@ -19,6 +19,12 @@ CATEGORICAL = ["#257de0", "#f47230", "#00b894", "#6a4ce2", "#ee7fac", "#f2a600",
 BLUES = LinearSegmentedColormap.from_list("blues", ["#cce3fd", "#84b9f3", "#338ced", "#1757ac", "#0e3d7e"])
 ACCENT = "#9a3412"
 plt.rcParams.update({"font.size": 11, "axes.spines.top": False, "axes.spines.right": False, "figure.dpi": 130})  # 130 dpi: sharp maps
+try:  # figures as PNG and SVG: the result pages offer both as download
+    from matplotlib_inline.backend_inline import set_matplotlib_formats
+    set_matplotlib_formats("png", "svg")
+except Exception:
+    pass
+plt.rcParams["svg.hashsalt"] = "jupyter-nb-lod"   # same SVG for the same figure
 
 def querySparql(query, endpoint="https://query.wikidata.org/sparql"):
     sparql = SPARQLWrapper(endpoint)
