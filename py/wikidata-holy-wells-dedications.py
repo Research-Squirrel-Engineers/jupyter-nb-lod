@@ -138,7 +138,8 @@ if not df.empty:
         top = df[df["gender"] == gender]["patron"].value_counts().head(12).sort_values()
         ax.barh(top.index, top.values, color=color, height=0.65)
         for y, v in enumerate(top.values):
-            ax.text(v + 0.2, y, str(v), va="center", fontsize=10)
+            ax.text(v + top.max() * 0.01, y, str(v), va="center", fontsize=10)
+        ax.set_xlim(0, top.max() * 1.12)
         ax.set_xlabel(f"Number of wells with a {gender} patron")
     plt.tight_layout()
     plt.show()

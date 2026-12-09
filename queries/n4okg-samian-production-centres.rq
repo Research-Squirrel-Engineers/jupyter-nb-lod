@@ -1,14 +1,12 @@
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX lado: <http://archaeology.link/ontology#>
-PREFIX geo: <http://www.opengis.net/ont/geosparql#>
-
 SELECT ?item ?itemLabel ?geo ?kilnregion WHERE {
   GRAPH <https://graph.nfdi4objects.net/collection/8> {
-    ?item a lado:ProductionCentre ;
-          geo:hasGeometry ?itemGeom ;
-          rdfs:label ?itemLabel ;
-          lado:clusteredAs ?kr .
-    ?itemGeom geo:asWKT ?geo .
+    ?item <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://archaeology.link/ontology#ProductionCentre> .
+    ?item <http://www.opengis.net/ont/geosparql#hasGeometry> ?item_geom .
+    ?item_geom <http://www.opengis.net/ont/geosparql#asWKT> ?geo .
+    ?item rdfs:label ?itemLabel .
+    ?item lado:clusteredAs ?kr .
     ?kr rdfs:label ?kilnregion .
   }
 }

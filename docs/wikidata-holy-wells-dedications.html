@@ -7754,19 +7754,19 @@ body.jp-Notebook h2 { margin-top: 36px; padding-bottom: 6px; border-bottom: 2px 
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
 <pre>651 wells, 109 patrons
-                                        item     itemLabel             patron  \
-0  http://www.wikidata.org/entity/Q139328357     Toberelva             Eilibh   
-1   http://www.wikidata.org/entity/Q30246729  Bunduff Well      Saint Patrick   
-2  http://www.wikidata.org/entity/Q139328468    Tobermurry               Mary   
-3   http://www.wikidata.org/entity/Q15132389   Tobar Bride  Brigid of Kildare   
-4  http://www.wikidata.org/entity/Q139296625   Toberbreeda  Brigid of Kildare   
+                                        item           itemLabel  \
+0  http://www.wikidata.org/entity/Q126478185       Hermit's Well   
+1  http://www.wikidata.org/entity/Q139502896         Lady's Well   
+2  http://www.wikidata.org/entity/Q139502517         Lady's Well   
+3  http://www.wikidata.org/entity/Q126617074     Our Lady's Well   
+4  http://www.wikidata.org/entity/Q139502807  St. Bridget's Well   
 
-   gender  country   latitude  longitude  
-0  female  Ireland  54.097990  -8.193662  
-1    male  Ireland  54.464064  -8.375244  
-2  female  Ireland  54.067803  -8.254097  
-3  female  Ireland  53.142843  -6.907783  
-4  female  Ireland  52.151196 -10.331866  
+              patron  gender  country   latitude  longitude  
+0             Fiacre    male  Ireland  52.757852  -7.403157  
+1               Mary  female  Ireland  52.417866  -7.637024  
+2               Mary  female  Ireland  52.769255  -7.795004  
+3               Mary  female  Ireland  52.673289  -7.515021  
+4  Brigid of Kildare  female  Ireland  52.283092  -7.817990  
 </pre>
 </div>
 </div>
@@ -7845,7 +7845,8 @@ body.jp-Notebook h2 { margin-top: 36px; padding-bottom: 6px; border-bottom: 2px 
         <span class="n">top</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="n">df</span><span class="p">[</span><span class="s2">"gender"</span><span class="p">]</span> <span class="o">==</span> <span class="n">gender</span><span class="p">][</span><span class="s2">"patron"</span><span class="p">]</span><span class="o">.</span><span class="n">value_counts</span><span class="p">()</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">12</span><span class="p">)</span><span class="o">.</span><span class="n">sort_values</span><span class="p">()</span>
         <span class="n">ax</span><span class="o">.</span><span class="n">barh</span><span class="p">(</span><span class="n">top</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">top</span><span class="o">.</span><span class="n">values</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">color</span><span class="p">,</span> <span class="n">height</span><span class="o">=</span><span class="mf">0.65</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">y</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">top</span><span class="o">.</span><span class="n">values</span><span class="p">):</span>
-            <span class="n">ax</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="n">v</span> <span class="o">+</span> <span class="mf">0.2</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">v</span><span class="p">),</span> <span class="n">va</span><span class="o">=</span><span class="s2">"center"</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
+            <span class="n">ax</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="n">v</span> <span class="o">+</span> <span class="n">top</span><span class="o">.</span><span class="n">max</span><span class="p">()</span> <span class="o">*</span> <span class="mf">0.01</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">v</span><span class="p">),</span> <span class="n">va</span><span class="o">=</span><span class="s2">"center"</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
+        <span class="n">ax</span><span class="o">.</span><span class="n">set_xlim</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">top</span><span class="o">.</span><span class="n">max</span><span class="p">()</span> <span class="o">*</span> <span class="mf">1.12</span><span class="p">)</span>
         <span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Number of wells with a </span><span class="si">{</span><span class="n">gender</span><span class="si">}</span><span class="s2"> patron"</span><span class="p">)</span>
     <span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
     <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>

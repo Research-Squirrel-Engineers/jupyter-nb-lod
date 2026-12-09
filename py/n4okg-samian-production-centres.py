@@ -79,21 +79,28 @@ def addBasemap(ax, gdf, minSpan=4000, pad=0.12, zoom=1):
 n4okg_samian_production_centresQuery = """
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX lado: <http://archaeology.link/ontology#>
-PREFIX geo: <http://www.opengis.net/ont/geosparql#>
-
 SELECT ?item ?itemLabel ?geo ?kilnregion WHERE {
   GRAPH <https://graph.nfdi4objects.net/collection/8> {
-    ?item a lado:ProductionCentre ;
-          geo:hasGeometry ?itemGeom ;
-          rdfs:label ?itemLabel ;
-          lado:clusteredAs ?kr .
-    ?itemGeom geo:asWKT ?geo .
+    ?item <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://archaeology.link/ontology#ProductionCentre> .
+    ?item <http://www.opengis.net/ont/geosparql#hasGeometry> ?item_geom .
+    ?item_geom <http://www.opengis.net/ont/geosparql#asWKT> ?geo .
+    ?item rdfs:label ?itemLabel .
+    ?item lado:clusteredAs ?kr .
     ?kr rdfs:label ?kilnregion .
   }
 }
 """
 
 results = querySparql(n4okg_samian_production_centresQuery)
+if not results:   # some endpoints answer GET and POST differently: retry with POST and the agent of the OER notebooks
+    from SPARQLWrapper import POST
+    for agent in ("OER-Quarto-Notebook/1.0 (https://n4o-rse.github.io/oer-ta2-koeln/)",):
+        sparql = SPARQLWrapper("https://graph.nfdi4objects.net/api/sparql", agent=agent)
+        sparql.setMethod(POST)
+        sparql.setQuery(n4okg_samian_production_centresQuery)
+        sparql.setReturnFormat(JSON)
+        results = sparql.queryAndConvert()["results"]["bindings"]
+        print("retried with POST:", len(results), "rows")
 
 rows = []
 for r in results:

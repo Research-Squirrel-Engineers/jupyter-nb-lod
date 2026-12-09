@@ -51,9 +51,9 @@ def toGeoDataFrame(frame):
 
 MAP_ASPECT = 4 / 3   # width : height of all map panels
 
-def addBasemap(ax, gdf, minSpan=4000, pad=0.12):
+def addBasemap(ax, gdf, minSpan=4000, pad=0.12, zoom=1):
     """OpenStreetMap basemap in Web Mercator (EPSG:3857) without distortion: equal aspect, extent follows the points
-    (at least minSpan metres, padded, widened to MAP_ASPECT), one zoom level sharper than contextily's default."""
+    (at least minSpan metres, padded, widened to MAP_ASPECT), zoom=1: one level sharper than contextily's default."""
     xmin, ymin, xmax, ymax = gdf.total_bounds
     dx, dy = max(xmax - xmin, minSpan) * (1 + 2 * pad), max(ymax - ymin, minSpan) * (1 + 2 * pad)
     if dx / dy < MAP_ASPECT:
@@ -66,7 +66,7 @@ def addBasemap(ax, gdf, minSpan=4000, pad=0.12):
     ax.set_aspect("equal", adjustable="box")      # contextily uses the aspect of the axes for the image
     try:
         try:
-            ctx.add_basemap(ax, source=ctx.providers.OpenStreetMap.HOT, attribution=False, zoom_adjust=1)
+            ctx.add_basemap(ax, source=ctx.providers.OpenStreetMap.HOT, attribution=False, zoom_adjust=zoom)
         except TypeError:                           # older contextily without zoom_adjust
             ctx.add_basemap(ax, source=ctx.providers.OpenStreetMap.HOT, attribution=False)
     except Exception as exc:  # offline or tile server not reachable: keep the plain map
@@ -216,7 +216,7 @@ if not df.empty:
         for patch, project in zip(box["boxes"], projects):
             patch.set(facecolor=projectColor[project], alpha=0.8)
         axes[1].set_xscale("log")
-        axes[1].set_xlabel("WGS precision of the coordinates (qualifier P23, degrees; log scale, smaller = more precise)")
+        axes[1].set_xlabel("WGS precision (P23, degrees, log scale)")
     plt.tight_layout()
     plt.show()
 
