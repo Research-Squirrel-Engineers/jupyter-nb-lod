@@ -1,0 +1,15 @@
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX wikibase: <http://wikiba.se/ontology#>
+PREFIX bd: <http://www.bigdata.com/rdf#>
+
+SELECT DISTINCT ?item ?itemLabel ?namedAfter ?namedAfterLabel ?gender ?country ?countryLabel ?geo WHERE {
+  ?item wdt:P31 wd:Q1371047 ;          # holy well
+        wdt:P625 ?geo ;
+        wdt:P138 ?namedAfter ;         # named after
+        wdt:P17 ?country .
+  VALUES ?country { wd:Q27 wd:Q145 }   # Ireland, United Kingdom
+  ?namedAfter wdt:P21 ?gender .        # sex or gender of the patron
+  VALUES ?gender { wd:Q6581072 wd:Q6581097 }   # female, male
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+}

@@ -1,0 +1,12 @@
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX wikibase: <http://wikiba.se/ontology#>
+PREFIX bd: <http://www.bigdata.com/rdf#>
+
+SELECT ?item ?itemLabel ?osmnode ?img ?geo WHERE {
+  ?item wdt:P31 wd:Q1570646 .                 # instance of hogback
+  OPTIONAL { ?item wdt:P11693 ?osmnode . }    # OpenStreetMap node ID
+  OPTIONAL { ?item wdt:P18 ?img . }           # image
+  OPTIONAL { ?item wdt:P625 ?geo . }          # coordinate location
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "[AUTO_LANGUAGE],mul,en". }
+}

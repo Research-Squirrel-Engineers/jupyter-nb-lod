@@ -36,9 +36,14 @@ GROUPS = [
     ]),
     ("Holy Wells", [
         ("wikidata_holywells_names", "Holy Wells in Wikidata", "Naming traditions and geographical clustering of Irish holy wells."),
+        ("wikidata-holy-wells-dedications", "Holy Wells: dedications by gender", "Wells named after female and male patrons in Ireland and the UK, with the most frequent patrons."),
     ]),
     ("Samian Ware", [
         ("wikidata_samian_kilnsites", "Samian Ware kiln sites in Wikidata", "Kiln sites by region and layer."),
+        ("n4okg-samian-production-centres", "Samian Ware production centres in the NFDI4Objects KG", "Production centres per kiln region and their distribution."),
+    ]),
+    ("Hogback Stones", [
+        ("wikidata-hogback-stones", "Hogback stones in Wikidata", "Hogback grave covers of northern Britain: map, items per site and completeness."),
     ]),
     ("Linked Reindeers in Alta", [
         ("wikidata-reindeers-alta", "Rock art of Alta in Wikidata", "Rock art figures of the WikiProject LinkedReindeersAlta by area and depicted motif."),
