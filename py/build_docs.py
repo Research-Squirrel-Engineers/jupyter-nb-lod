@@ -2,7 +2,7 @@
 
 Usage (from the repository root):
 
-    python py/build_docs.py                      # only rebuild docs/index.html (and thumbnails)
+    python py/build_docs.py                      # give ALL result pages the report layout and rebuild docs/index.html (no network needed)
     python py/build_docs.py --missing            # execute notebooks that have no HTML page yet, then index
     python py/build_docs.py --execute fuzzy-sl-wikibase wikidata-reindeers-alta
     python py/build_docs.py --all                # execute every notebook (needs network access)
@@ -83,7 +83,7 @@ footer { padding:36px 20px 48px; color:var(--muted); font-size:.85rem; }
 NAV = ('<nav class="rse-nav"><a href="index.html">&larr; Index</a>'
        '<a href="{repo}/blob/main/notebooks/{stem}.ipynb">Notebook on GitHub</a>'
        '<button type="button" onclick="document.body.classList.toggle(\'hide-code\')">Show / hide code</button>'
-       '<span>executed {when}</span></nav>')
+       '{when}</nav>')
 
 # Result pages: report layout (centered column, no cell prompts), code cells collapsed by default
 PAGE_CSS = """<style>
@@ -94,6 +94,8 @@ body.hide-code .jp-CodeCell > .jp-Cell-inputWrapper { display: none; }
 body.jp-Notebook h1 { margin-top: 28px; font-size: 1.9rem; }
 body.jp-Notebook h2 { margin-top: 36px; padding-bottom: 6px; border-bottom: 2px solid #9a3412; font-size: 1.3rem; }
 .jp-RenderedImage img { max-width: 100%; height: auto; border: 1px solid #e6dccb; border-radius: 8px; }
+.jp-RenderedHTMLCommon table, table.dataframe { display: block; max-width: 100%; overflow-x: auto; font-size: 12px; }
+.jp-RenderedHTMLCommon td, .jp-RenderedHTMLCommon th { white-space: nowrap; }
 .jp-OutputArea-output pre { overflow-x: auto; font-size: 12px; background: #faf6ee; padding: 8px 10px; border-radius: 6px; }
 .jp-InputArea { border: 1px solid #e6dccb; border-radius: 6px; }
 .jp-MarkdownCell .jp-InputArea, .jp-MarkdownCell .jp-Cell-inputWrapper, .jp-OutputArea-child { border: none !important; }
@@ -120,20 +122,50 @@ def first_heading(stem):
     return stem
 
 
+MARK_CSS = ("<!--rse-css-->", "<!--/rse-css-->")
+MARK_NAV = ("<!--rse-nav-->", "<!--/rse-nav-->")
+USER_AGENT_CELL = (
+    "# OpenStreetMap blocks tile requests without an identifying User-Agent\n"
+    "try:\n    import contextily as ctx\n"
+    "    ctx.tile.USER_AGENT = 'jupyter-nb-lod/0.3 (https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod)'\n"
+    "except Exception:\n    pass\n")
+
+
+def restyle(page, stem, when=None):
+    """Give an exported notebook page the report layout (idempotent; keeps the date of an earlier run)."""
+    old = re.search(re.escape(MARK_NAV[0]) + r".*?executed (\d{4}-\d{2}-\d{2})", page, flags=re.S)
+    when = when or (old.group(1) if old else None)
+    for start, end in (MARK_CSS, MARK_NAV):
+        page = re.sub(re.escape(start) + r".*?" + re.escape(end), "", page, flags=re.S)
+    tag = re.search(r"<body\b[^>]*>", page, flags=re.S).group(0)
+    if "hide-code" not in tag:  # code cells are folded by default
+        new = tag.replace('class="', 'class="hide-code ', 1) if 'class="' in tag else tag[:-1] + ' class="jp-Notebook hide-code">'
+        page = page.replace(tag, new, 1)
+    page = page.replace("</head>", MARK_CSS[0] + PAGE_CSS + MARK_CSS[1] + "</head>", 1)
+    nav = NAV.format(repo=REPO_URL, stem=stem, when=f"<span>executed {when}</span>" if when else "")
+    return re.sub(r"(<body\b[^>]*>)", lambda m: m.group(1) + MARK_NAV[0] + nav + MARK_NAV[1], page, count=1, flags=re.S)
+
+
+def restyle_all():
+    for path in sorted(DOCS.glob("*.html")):
+        if path.name != "index.html":
+            path.write_text(restyle(path.read_text(encoding="utf-8"), path.stem), encoding="utf-8")
+
+
 def execute_and_export(stem, timeout):
     """Run notebooks/<stem>.ipynb, write docs/<stem>.html with output, return the first PNG output (bytes) or None."""
     import nbformat
     from nbclient import NotebookClient
     from nbconvert import HTMLExporter
+    from nbconvert.preprocessors import TagRemovePreprocessor
 
     nb = nbformat.read(NB_DIR / f"{stem}.ipynb", as_version=4)
+    nb.cells.insert(0, nbformat.v4.new_code_cell(USER_AGENT_CELL, metadata={"tags": ["remove_cell"]}))  # only in memory
     NotebookClient(nb, timeout=timeout, kernel_name="python3", resources={"metadata": {"path": str(NB_DIR)}}).execute()
-    body, _ = HTMLExporter(template_name="lab").from_notebook_node(nb)
-    nav = NAV.format(repo=REPO_URL, stem=stem, when=time.strftime("%Y-%m-%d"))
-    body = body.replace("</head>", PAGE_CSS + "</head>", 1)
-    body = re.sub(r"<body([^>]*)class=\"jp-Notebook\"", r'<body\1class="jp-Notebook hide-code"', body, count=1)
-    body = re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + nav, body, count=1)
-    (DOCS / f"{stem}.html").write_text(body, encoding="utf-8")
+    exporter = HTMLExporter(template_name="lab")
+    exporter.register_preprocessor(TagRemovePreprocessor(remove_cell_tags={"remove_cell"}), enabled=True)
+    body, _ = exporter.from_notebook_node(nb)
+    (DOCS / f"{stem}.html").write_text(restyle(body, stem, time.strftime("%Y-%m-%d")), encoding="utf-8")
     return first_png(nb)
 
 
@@ -261,6 +293,7 @@ def main():
             failed.append(stem)
     for stem in stems:
         make_thumb(stem)
+    restyle_all()
     build_index()
     print(f"wrote {DOCS / 'index.html'}")
     if failed:

@@ -7,6 +7,12 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
 import contextily as ctx
 
+# OpenStreetMap blocks tile requests without an identifying User-Agent ("Access blocked" tiles)
+try:
+    ctx.tile.USER_AGENT = "jupyter-nb-lod/0.2 (https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod)"
+except Exception:
+    pass
+
 # Colours: categorical slots of the Research Squirrel Engineers visual style, one-hue ramp for ordered values
 CATEGORICAL = ["#257de0", "#f47230", "#00b894", "#6a4ce2", "#ee7fac", "#f2a600", "#008a17", "#ec4647"]
 BLUES = LinearSegmentedColormap.from_list("blues", ["#cce3fd", "#84b9f3", "#338ced", "#1757ac", "#0e3d7e"])
