@@ -1,0 +1,12 @@
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX wikibase: <http://wikiba.se/ontology#>
+PREFIX bd: <http://www.bigdata.com/rdf#>
+
+SELECT ?item ?itemLabel ?geo ?area ?areaLabel ?motif ?motifLabel WHERE {
+  ?item wdt:P195 wd:Q82688025;   # collection: Rock Art of Alta Collection
+        wdt:P625 ?geo.           # coordinate location
+  OPTIONAL { ?item wdt:P361 ?area. }    # part of: Alta rock art area
+  OPTIONAL { ?item wdt:P180 ?motif. }   # depicts
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+}

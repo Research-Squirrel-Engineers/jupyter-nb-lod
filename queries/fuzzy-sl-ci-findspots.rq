@@ -1,0 +1,11 @@
+PREFIX fslwd: <https://fuzzy-sl.wikibase.cloud/entity/>
+PREFIX fslwdt: <https://fuzzy-sl.wikibase.cloud/prop/direct/>
+PREFIX fslpq: <https://fuzzy-sl.wikibase.cloud/prop/qualifier/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT ?item ?itemLabel ?geo WHERE {
+  ?item fslwdt:P1 fslwd:Q11 .
+  ?item fslwdt:P3 fslwd:Q71 .
+  ?item fslwdt:P4 ?geo .
+  OPTIONAL { ?item rdfs:label ?itemLabel . FILTER(LANG(?itemLabel) = "en") }
+}
