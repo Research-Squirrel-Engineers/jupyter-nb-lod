@@ -5,6 +5,7 @@ import pandas as pd
 import geopandas as gpd
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.patches import Patch
 import contextily as ctx
 
 # OpenStreetMap blocks tile requests without an identifying User-Agent ("Access blocked" tiles)
@@ -123,7 +124,6 @@ if not df.empty:
     ax.barh(top.index, top.values, color=ACCENT, height=0.65)
     for y, v in enumerate(top.values):
         ax.text(v + 0.2, y, str(v), va="center", fontsize=10)
-    ax.set_title("Depicted motifs of the rock art figures of Alta", loc="left", fontsize=14)
     ax.set_xlabel("Number of figures")
     plt.tight_layout()
     plt.show()
@@ -141,7 +141,6 @@ if not df.empty:
     for (i, j), v in np.ndenumerate(table.values):
         if v:
             ax.text(j, i, v, ha="center", va="center", fontsize=10, color="white" if v > table.values.max() / 2 else "#2b2118")
-    ax.set_title("Number of figures per locality and motif (top 8 motifs)", loc="left", fontsize=14)
     ax.spines[:].set_visible(False)
     fig.colorbar(im, ax=ax, label="Figures", shrink=0.8)
     plt.tight_layout()
@@ -156,8 +155,7 @@ if not df.empty:
     for color, (locality, group) in zip(CATEGORICAL, gdf.groupby("locality")):
         ax.scatter(group.geometry.x, group.geometry.y, s=60 + group["figures"] * 25, color=color, alpha=0.8,
                    edgecolor="white", linewidth=1.5, label=f"{locality} ({int(group['figures'].sum())})", zorder=3)
-    ax.legend(title="Locality (figures)", loc="best", frameon=True)
-    ax.set_title("Rock art figures of Alta by locality; symbol size = number of figures", loc="left", fontsize=14)
+    ax.legend(title="Locality (figures)\nsymbol size = number of figures", loc="best", frameon=True)
     plt.tight_layout()
     plt.show()
 
@@ -173,7 +171,7 @@ if not df.empty:
         sub = toGeoDataFrame(sub.rename(columns={"lat": "latitude", "lon": "longitude"}))
         ax.scatter(sub.geometry.x, sub.geometry.y, s=60 + sub["figures"] * 40, c=sub["figures"], cmap=BLUES, vmin=0,
                    alpha=0.9, edgecolor="white", linewidth=1.2, zorder=3)
-        ax.set_title(f"{motif} (n = {int(sub['figures'].sum())})", loc="left", fontsize=12)
-    fig.suptitle("Distribution of the four most frequent motifs", x=0.02, ha="left", fontsize=14)
+        ax.text(0.015, 0.975, f"{motif} (n = {int(sub['figures'].sum())})", transform=ax.transAxes, va="top", fontsize=11,
+                bbox={"facecolor": "white", "alpha": 0.9, "edgecolor": "#cccccc", "boxstyle": "round,pad=0.4"})
     plt.tight_layout()
     plt.show()

@@ -5,6 +5,7 @@ import pandas as pd
 import geopandas as gpd
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.patches import Patch
 import contextily as ctx
 
 # OpenStreetMap blocks tile requests without an identifying User-Agent ("Access blocked" tiles)
@@ -167,7 +168,9 @@ if not df.empty:
     for y, (a, b) in enumerate(zip(counts["items"], counts["coordinates"])):
         ax.text(a + 0.3, y + 0.18, str(a), va="center", fontsize=10)
         ax.text(b + 0.3, y - 0.18, str(b), va="center", fontsize=10)
-    ax.set_title("fuzzy-sl Wikibase: items and coordinates per project (solid = items, light = coordinates)", loc="left", fontsize=13)
+    ax.legend(handles=[Patch(color="#555555", label="Items"), Patch(color="#555555", alpha=0.45, label="Coordinates")],
+              frameon=False, loc="lower right")
+    ax.set_xlabel("Number")
     plt.tight_layout()
     plt.show()
 
@@ -181,9 +184,8 @@ if not df.empty:
         for color, name in zip(colors, order):
             ax.barh(table.index, table[name], left=left, color=color, edgecolor="white", linewidth=1.5, label=name)
             left += table[name].values
-        ax.set_title(title, loc="left", fontsize=12)
         ax.set_xlabel("Number of coordinates")
-        ax.legend(fontsize=8, loc="lower right", frameon=False)
+        ax.legend(title=title, fontsize=8, loc="lower right", frameon=False)
     plt.tight_layout()
     plt.show()
 
@@ -197,8 +199,7 @@ if not df.empty:
         if project in table:
             axes[0].barh(table.index, table[project], left=left, color=projectColor[project], edgecolor="white", linewidth=1.5, label=project)
             left += table[project].values
-    axes[0].set_title("Items per spatial category (P26)", loc="left", fontsize=12)
-    axes[0].set_xlabel("Number of items")
+    axes[0].set_xlabel("Number of items per spatial category (P26)")
     axes[0].legend(fontsize=8, frameon=False, loc="lower right")
     withPrecision = df[df["precision"] > 0]
     if withPrecision.empty:
@@ -209,8 +210,7 @@ if not df.empty:
         for patch, project in zip(box["boxes"], projects):
             patch.set(facecolor=projectColor[project], alpha=0.8)
         axes[1].set_xscale("log")
-        axes[1].set_title("Precision of the coordinates (qualifier P23, degrees)", loc="left", fontsize=12)
-        axes[1].set_xlabel("WGS precision (log scale; smaller = more precise)")
+        axes[1].set_xlabel("WGS precision of the coordinates (qualifier P23, degrees; log scale, smaller = more precise)")
     plt.tight_layout()
     plt.show()
 
@@ -223,7 +223,6 @@ if not df.empty:
         ax.scatter(sub.geometry.x, sub.geometry.y, s=70, color=projectColor[project], edgecolor="white", linewidth=1.2,
                    alpha=0.9, label=f"{project} ({len(sub)})", zorder=3)
     ax.legend(title="Project (coordinates)", loc="upper left", frameon=True, fontsize=9)
-    ax.set_title("fuzzy-sl Wikibase: georeferenced items by project", loc="left", fontsize=14)
     plt.tight_layout()
     plt.show()
 
@@ -239,8 +238,6 @@ if not df.empty:
             if len(part):
                 ax.scatter(part.geometry.x, part.geometry.y, s=80, color=levelColor[level], edgecolor="white",
                            linewidth=1.2, label=f"{level} ({len(part)})", zorder=3)
-        ax.legend(title="Certainty level", fontsize=8, loc="upper left", frameon=True)
-        ax.set_title(project, loc="left", fontsize=12)
-    fig.suptitle("Certainty level of the coordinates (qualifier P5), by project", x=0.02, ha="left", fontsize=14)
+        ax.legend(title=f"{project}\nCertainty level of the coordinates (P5)", fontsize=8, loc="upper left", frameon=True)
     plt.tight_layout()
     plt.show()
