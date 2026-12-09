@@ -1,0 +1,14 @@
+nbclient
+nbconvert
+ipykernel
+SPARQLWrapper
+rdflib
+pandas
+numpy
+matplotlib
+geopandas
+shapely
+contextily
+scipy
+wordcloud
+Pillow

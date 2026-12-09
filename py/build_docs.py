@@ -1,0 +1,249 @@
+"""Build the GitHub Pages site in docs/: executed notebooks as HTML plus an index page.
+
+Usage (from the repository root):
+
+    python py/build_docs.py                      # only rebuild docs/index.html (and thumbnails)
+    python py/build_docs.py --missing            # execute notebooks that have no HTML page yet, then index
+    python py/build_docs.py --execute fuzzy-sl-wikibase wikidata-reindeers-alta
+    python py/build_docs.py --all                # execute every notebook (needs network access)
+
+Executing notebooks needs: pip install -r requirements-docs.txt
+The notebooks run in notebooks/ and are not modified; their HTML export (with output) goes to docs/<name>.html.
+"""
+import argparse
+import base64
+import html
+import json
+import re
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+NB_DIR = ROOT / "notebooks"
+DOCS = ROOT / "docs"
+THUMBS = DOCS / "thumbs"
+REPO_URL = "https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod"
+
+# Order and wording of the index page: (group, [(notebook stem, title, short description)])
+GROUPS = [
+    ("Ogham Stones", [
+        ("wikidata-ogham-sites", "Ogham sites in Wikidata", "Ogham stones and sites queried from Wikidata, counted by county."),
+        ("wikidata-ogham-sites-map", "Ogham sites in Wikidata: maps", "Distribution maps of Ogham stones with an OpenStreetMap basemap."),
+        ("n4okg-ogham-sites-county", "Ogham sites in the NFDI4Objects Knowledge Graph", "CIIC Ogham stones per county from the NFDI4Objects Knowledge Graph."),
+        ("n4okg-ogham-sites-maps", "Ogham sites in the NFDI4Objects Knowledge Graph: maps", "Maps of the same data, drawn on an Ireland boundary."),
+    ]),
+    ("Holy Wells", [
+        ("wikidata_holywells_names", "Holy Wells in Wikidata", "Naming traditions and geographical clustering of Irish holy wells."),
+    ]),
+    ("Samian Ware", [
+        ("wikidata_samian_kilnsites", "Samian Ware kiln sites in Wikidata", "Kiln sites by region and layer."),
+    ]),
+    ("Linked Reindeers in Alta", [
+        ("wikidata-reindeers-alta", "Rock art of Alta in Wikidata", "Rock art figures of the WikiProject LinkedReindeersAlta by area and depicted motif."),
+    ]),
+    ("fuzzy-sl Wikibase", [
+        ("fuzzy-sl-wikibase", "fuzzy-sl Wikibase: four strands", "Campanian Ignimbrite findspots and the sites of Ogham Stones, Silver Coinage of Croton and Samian Research."),
+        ("solidpod-ci", "Campanian Ignimbrite sites from a Solid Pod", "The same kind of findspots, read from a Solid Pod instead of a SPARQL endpoint."),
+    ]),
+    ("More examples", [
+        ("wikidata-chieti-acheosites-map", "Archaeological sites in Chieti", "Map of archaeological sites in the province of Chieti."),
+        ("wikidata-italy-catacombs-map", "Catacombs in Italy", "Map of catacombs from Wikidata."),
+        ("wikidata-italy-romantheatres-map", "Roman theatres in Italy", "Map of Roman theatres from Wikidata."),
+        ("wikidata-pokemon-colour", "Pokemon colours (teaching example)", "Introductory example: colour distribution of Pokemon."),
+        ("wikidata-pokemon-mass", "Pokemon mass (teaching example)", "Introductory example: scatter plot of Pokemon mass."),
+    ]),
+]
+
+CSS = """
+:root { --bg:#f7f1e6; --card:#fff; --ink:#2b2118; --muted:#6b5d4f; --accent:#9a3412; --line:#e6dccb; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink);
+  font-family:"Fira Sans","Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif; line-height:1.5; }
+header, main, footer { max-width:1100px; margin:0 auto; padding:0 20px; }
+header { padding-top:44px; padding-bottom:12px; }
+h1 { font-size:2rem; margin:0 0 8px; }
+h2 { font-size:1.25rem; margin:36px 0 12px; padding-bottom:6px; border-bottom:2px solid var(--accent); }
+p.lead { color:var(--muted); max-width:70ch; margin:0; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:18px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden;
+  display:flex; flex-direction:column; box-shadow:0 1px 2px rgba(0,0,0,.05); }
+.thumb { height:170px; background:#fff center/contain no-repeat; border-bottom:1px solid var(--line); display:flex; align-items:center;
+  justify-content:center; color:var(--muted); font-size:.85rem; }
+.body { padding:14px 16px 16px; display:flex; flex-direction:column; gap:8px; flex:1; }
+.body h3 { margin:0; font-size:1.05rem; }
+.body p { margin:0; color:var(--muted); font-size:.92rem; flex:1; }
+.links { display:flex; flex-wrap:wrap; gap:6px 12px; font-size:.88rem; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+.primary { font-weight:600; }
+.pending { color:var(--muted); font-style:italic; }
+footer { padding:36px 20px 48px; color:var(--muted); font-size:.85rem; }
+"""
+
+NAV = ('<div style="font-family:system-ui,sans-serif;font-size:14px;padding:8px 16px;background:#f7f1e6;'
+       'border-bottom:1px solid #e6dccb"><a href="index.html" style="color:#9a3412">&larr; Index</a> '
+       '&middot; <a href="{repo}/blob/main/notebooks/{stem}.ipynb" style="color:#9a3412">Notebook on GitHub</a> '
+       '&middot; <span style="color:#6b5d4f">executed {when}</span></div>')
+
+
+def notebook_stems():
+    """All notebooks except drafts (' copy' in the name)."""
+    return sorted(p.stem for p in NB_DIR.glob("*.ipynb") if " copy" not in p.stem)
+
+
+def first_heading(stem):
+    nb = json.loads((NB_DIR / f"{stem}.ipynb").read_text(encoding="utf-8"))
+    for cell in nb["cells"]:
+        if cell["cell_type"] == "markdown":
+            line = "".join(cell["source"]).strip().splitlines()[0] if cell["source"] else ""
+            return line.lstrip("# ").strip() or stem
+    return stem
+
+
+def execute_and_export(stem, timeout):
+    """Run notebooks/<stem>.ipynb, write docs/<stem>.html with output, return the first PNG output (bytes) or None."""
+    import nbformat
+    from nbclient import NotebookClient
+    from nbconvert import HTMLExporter
+
+    nb = nbformat.read(NB_DIR / f"{stem}.ipynb", as_version=4)
+    NotebookClient(nb, timeout=timeout, kernel_name="python3", resources={"metadata": {"path": str(NB_DIR)}}).execute()
+    body, _ = HTMLExporter(template_name="lab").from_notebook_node(nb)
+    nav = NAV.format(repo=REPO_URL, stem=stem, when=time.strftime("%Y-%m-%d"))
+    body = re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + nav, body, count=1)
+    (DOCS / f"{stem}.html").write_text(body, encoding="utf-8")
+    return first_png(nb)
+
+
+def first_png(nb):
+    """First image/png output of a notebook (dict or NotebookNode), as bytes."""
+    for cell in nb["cells"]:
+        for out in cell.get("outputs", []) if cell["cell_type"] == "code" else []:
+            data = out.get("data", {})
+            if "image/png" in data:
+                return base64.b64decode(data["image/png"])
+    return None
+
+
+def make_thumb(stem, png=None):
+    """docs/thumbs/<stem>.png: from a fresh run, else from img/, else from stored notebook output."""
+    target = THUMBS / f"{stem}.png"
+    if png is None and target.exists():
+        return
+    if png is None:
+        norm = stem.replace("_", "-")
+        candidates = sorted((ROOT / "img").glob(f"{norm}*.png")) + sorted((ROOT / "img").glob(f"{stem}*.png"))
+        if candidates:
+            png = candidates[0].read_bytes()
+    if png is None:
+        nb = json.loads((NB_DIR / f"{stem}.ipynb").read_text(encoding="utf-8"))
+        png = first_png(nb)
+    if png is not None:
+        THUMBS.mkdir(exist_ok=True)
+        target.write_bytes(shrink(png))
+
+
+def shrink(png, width=640):
+    """Scale a thumbnail down to `width` pixels (keeps docs/ small); unchanged if Pillow is missing."""
+    try:
+        import io
+        from PIL import Image
+    except ImportError:
+        return png
+    img = Image.open(io.BytesIO(png))
+    if img.width <= width:
+        return png
+    img = img.convert("RGB").resize((width, round(img.height * width / img.width)))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG", optimize=True)
+    return buf.getvalue()
+
+
+def card(stem, title, desc):
+    esc = html.escape
+    links = []
+    has_html = (DOCS / f"{stem}.html").exists()
+    if has_html:
+        links.append(f'<a class="primary" href="{esc(stem)}.html">View result</a>')
+    else:
+        links.append('<span class="pending">result page not built yet</span>')
+    links.append(f'<a href="{REPO_URL}/blob/main/notebooks/{esc(stem)}.ipynb">Notebook</a>')
+    for sub, label in (("py", "Script"), ("queries", "Query")):
+        ext = "py" if sub == "py" else "rq"
+        if (ROOT / sub / f"{stem}.{ext}").exists():
+            links.append(f'<a href="{REPO_URL}/blob/main/{sub}/{esc(stem)}.{ext}">{label}</a>')
+    if stem == "fuzzy-sl-wikibase":
+        links.append(f'<a href="{REPO_URL}/tree/main/queries">Queries</a>')
+    thumb = f'style="background-image:url(thumbs/{esc(stem)}.png)"' if (THUMBS / f"{stem}.png").exists() else ""
+    inner = "" if thumb else "no preview yet"
+    return (f'<article class="card"><div class="thumb" {thumb}>{inner}</div><div class="body">'
+            f'<h3>{esc(title)}</h3><p>{esc(desc)}</p><div class="links">{" ".join(links)}</div></div></article>')
+
+
+def build_index():
+    listed = {stem for _, items in GROUPS for stem, _, _ in items}
+    groups = [(g, list(items)) for g, items in GROUPS]
+    extra = [s for s in notebook_stems() if s not in listed]  # notebooks not described above
+    if extra:
+        groups.append(("Other notebooks", [(s, first_heading(s), "") for s in extra]))
+    sections = []
+    for name, items in groups:
+        cards = "\n".join(card(s, t, d) for s, t, d in items if (NB_DIR / f"{s}.ipynb").exists())
+        if cards:
+            sections.append(f"<h2>{html.escape(name)}</h2>\n<div class=\"grid\">\n{cards}\n</div>")
+    page = f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jupyter Notebooks for Wikidata and LOD resources</title><style>{CSS}</style></head>
+<body><header><h1>Jupyter Notebooks for Wikidata and LOD resources</h1>
+<p class="lead">Executable examples that query Wikidata, Wikibase instances and the NFDI4Objects Knowledge Graph with SPARQL
+and turn the result into charts and maps. Each query is also available as <code>.rq</code> file for the
+SPARQLing Unicorn QGIS Plugin. Source: <a href="{REPO_URL}">{REPO_URL.split("//")[1]}</a>.</p></header>
+<main>
+{chr(10).join(sections)}
+</main>
+<footer>Generated by <code>py/build_docs.py</code>. Result pages are executed notebooks; rebuild them with
+<code>python py/build_docs.py --execute &lt;name&gt;</code>.</footer></body></html>
+"""
+    (DOCS / "index.html").write_text(page, encoding="utf-8")
+    (DOCS / ".nojekyll").write_text("", encoding="utf-8")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--execute", nargs="+", metavar="NAME", help="execute these notebooks (stem without .ipynb) and export HTML")
+    ap.add_argument("--missing", action="store_true", help="execute notebooks that have no docs/<name>.html yet")
+    ap.add_argument("--all", action="store_true", help="execute all notebooks")
+    ap.add_argument("--timeout", type=int, default=600, help="seconds per cell (default 600)")
+    args = ap.parse_args()
+
+    stems = notebook_stems()
+    todo = []
+    if args.all:
+        todo = stems
+    else:
+        if args.missing:
+            todo += [s for s in stems if not (DOCS / f"{s}.html").exists()]
+        for s in args.execute or []:
+            if s not in stems:
+                sys.exit(f"Unknown notebook: {s}. Available: {', '.join(stems)}")
+            todo.append(s)
+
+    DOCS.mkdir(exist_ok=True)
+    failed = []
+    for stem in dict.fromkeys(todo):
+        print(f"executing {stem} ...", flush=True)
+        try:
+            make_thumb(stem, execute_and_export(stem, args.timeout))
+        except Exception as exc:  # keep going, report at the end
+            print(f"  FAILED: {type(exc).__name__}: {str(exc).splitlines()[-1] if str(exc) else ''}")
+            failed.append(stem)
+    for stem in stems:
+        make_thumb(stem)
+    build_index()
+    print(f"wrote {DOCS / 'index.html'}")
+    if failed:
+        sys.exit(f"failed: {', '.join(failed)}")
+
+
+if __name__ == "__main__":
+    main()

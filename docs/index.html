@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jupyter Notebooks for Wikidata and LOD resources</title><style>
+:root { --bg:#f7f1e6; --card:#fff; --ink:#2b2118; --muted:#6b5d4f; --accent:#9a3412; --line:#e6dccb; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink);
+  font-family:"Fira Sans","Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif; line-height:1.5; }
+header, main, footer { max-width:1100px; margin:0 auto; padding:0 20px; }
+header { padding-top:44px; padding-bottom:12px; }
+h1 { font-size:2rem; margin:0 0 8px; }
+h2 { font-size:1.25rem; margin:36px 0 12px; padding-bottom:6px; border-bottom:2px solid var(--accent); }
+p.lead { color:var(--muted); max-width:70ch; margin:0; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:18px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden;
+  display:flex; flex-direction:column; box-shadow:0 1px 2px rgba(0,0,0,.05); }
+.thumb { height:170px; background:#fff center/contain no-repeat; border-bottom:1px solid var(--line); display:flex; align-items:center;
+  justify-content:center; color:var(--muted); font-size:.85rem; }
+.body { padding:14px 16px 16px; display:flex; flex-direction:column; gap:8px; flex:1; }
+.body h3 { margin:0; font-size:1.05rem; }
+.body p { margin:0; color:var(--muted); font-size:.92rem; flex:1; }
+.links { display:flex; flex-wrap:wrap; gap:6px 12px; font-size:.88rem; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+.primary { font-weight:600; }
+.pending { color:var(--muted); font-style:italic; }
+footer { padding:36px 20px 48px; color:var(--muted); font-size:.85rem; }
+</style></head>
+<body><header><h1>Jupyter Notebooks for Wikidata and LOD resources</h1>
+<p class="lead">Executable examples that query Wikidata, Wikibase instances and the NFDI4Objects Knowledge Graph with SPARQL
+and turn the result into charts and maps. Each query is also available as <code>.rq</code> file for the
+SPARQLing Unicorn QGIS Plugin. Source: <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod">github.com/Research-Squirrel-Engineers/jupyter-nb-lod</a>.</p></header>
+<main>
+<h2>Ogham Stones</h2>
+<div class="grid">
+<article class="card"><div class="thumb" style="background-image:url(thumbs/wikidata-ogham-sites.png)"></div><div class="body"><h3>Ogham sites in Wikidata</h3><p>Ogham stones and sites queried from Wikidata, counted by county.</p><div class="links"><a class="primary" href="wikidata-ogham-sites.html">View result</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/notebooks/wikidata-ogham-sites.ipynb">Notebook</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/py/wikidata-ogham-sites.py">Script</a></div></div></article>
+<article class="card"><div class="thumb" style="background-image:url(thumbs/wikidata-ogham-sites-map.png)"></div><div class="body"><h3>Ogham sites in Wikidata: maps</h3><p>Distribution maps of Ogham stones with an OpenStreetMap basemap.</p><div class="links"><a class="primary" href="wikidata-ogham-sites-map.html">View result</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/notebooks/wikidata-ogham-sites-map.ipynb">Notebook</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/py/wikidata-ogham-sites-map.py">Script</a></div></div></article>
+<article class="card"><div class="thumb" style="background-image:url(thumbs/n4okg-ogham-sites-county.png)"></div><div class="body"><h3>Ogham sites in the NFDI4Objects Knowledge Graph</h3><p>CIIC Ogham stones per county from the NFDI4Objects Knowledge Graph.</p><div class="links"><a class="primary" href="n4okg-ogham-sites-county.html">View result</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/notebooks/n4okg-ogham-sites-county.ipynb">Notebook</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/py/n4okg-ogham-sites-county.py">Script</a></div></div></article>
+<article class="card"><div class="thumb" style="background-image:url(thumbs/n4okg-ogham-sites-maps.png)"></div><div class="body"><h3>Ogham sites in the NFDI4Objects Knowledge Graph: maps</h3><p>Maps of the same data, drawn on an Ireland boundary.</p><div class="links"><a class="primary" href="n4okg-ogham-sites-maps.html">View result</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/notebooks/n4okg-ogham-sites-maps.ipynb">Notebook</a></div></div></article>
+</div>
+<h2>Holy Wells</h2>
+<div class="grid">
+<article class="card"><div class="thumb" style="background-image:url(thumbs/wikidata_holywells_names.png)"></div><div class="body"><h3>Holy Wells in Wikidata</h3><p>Naming traditions and geographical clustering of Irish holy wells.</p><div class="links"><a class="primary" href="wikidata_holywells_names.html">View result</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/notebooks/wikidata_holywells_names.ipynb">Notebook</a></div></div></article>
+</div>
+<h2>Samian Ware</h2>
+<div class="grid">
+<article class="card"><div class="thumb" style="background-image:url(thumbs/wikidata_samian_kilnsites.png)"></div><div class="body"><h3>Samian Ware kiln sites in Wikidata</h3><p>Kiln sites by region and layer.</p><div class="links"><a class="primary" href="wikidata_samian_kilnsites.html">View result</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/notebooks/wikidata_samian_kilnsites.ipynb">Notebook</a></div></div></article>
+</div>
+<h2>Linked Reindeers in Alta</h2>
+<div class="grid">
+<article class="card"><div class="thumb" style="background-image:url(thumbs/wikidata-reindeers-alta.png)"></div><div class="body"><h3>Rock art of Alta in Wikidata</h3><p>Rock art figures of the WikiProject LinkedReindeersAlta by area and depicted motif.</p><div class="links"><a class="primary" href="wikidata-reindeers-alta.html">View result</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/notebooks/wikidata-reindeers-alta.ipynb">Notebook</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/py/wikidata-reindeers-alta.py">Script</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/queries/wikidata-reindeers-alta.rq">Query</a></div></div></article>
+</div>
+<h2>fuzzy-sl Wikibase</h2>
+<div class="grid">
+<article class="card"><div class="thumb" style="background-image:url(thumbs/fuzzy-sl-wikibase.png)"></div><div class="body"><h3>fuzzy-sl Wikibase: four strands</h3><p>Campanian Ignimbrite findspots and the sites of Ogham Stones, Silver Coinage of Croton and Samian Research.</p><div class="links"><a class="primary" href="fuzzy-sl-wikibase.html">View result</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/notebooks/fuzzy-sl-wikibase.ipynb">Notebook</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/py/fuzzy-sl-wikibase.py">Script</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/tree/main/queries">Queries</a></div></div></article>
+<article class="card"><div class="thumb" style="background-image:url(thumbs/solidpod-ci.png)"></div><div class="body"><h3>Campanian Ignimbrite sites from a Solid Pod</h3><p>The same kind of findspots, read from a Solid Pod instead of a SPARQL endpoint.</p><div class="links"><a class="primary" href="solidpod-ci.html">View result</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/notebooks/solidpod-ci.ipynb">Notebook</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/py/solidpod-ci.py">Script</a></div></div></article>
+</div>
+<h2>More examples</h2>
+<div class="grid">
+<article class="card"><div class="thumb" style="background-image:url(thumbs/wikidata-chieti-acheosites-map.png)"></div><div class="body"><h3>Archaeological sites in Chieti</h3><p>Map of archaeological sites in the province of Chieti.</p><div class="links"><a class="primary" href="wikidata-chieti-acheosites-map.html">View result</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/notebooks/wikidata-chieti-acheosites-map.ipynb">Notebook</a></div></div></article>
+<article class="card"><div class="thumb" style="background-image:url(thumbs/wikidata-italy-catacombs-map.png)"></div><div class="body"><h3>Catacombs in Italy</h3><p>Map of catacombs from Wikidata.</p><div class="links"><a class="primary" href="wikidata-italy-catacombs-map.html">View result</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/notebooks/wikidata-italy-catacombs-map.ipynb">Notebook</a></div></div></article>
+<article class="card"><div class="thumb" style="background-image:url(thumbs/wikidata-italy-romantheatres-map.png)"></div><div class="body"><h3>Roman theatres in Italy</h3><p>Map of Roman theatres from Wikidata.</p><div class="links"><a class="primary" href="wikidata-italy-romantheatres-map.html">View result</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/notebooks/wikidata-italy-romantheatres-map.ipynb">Notebook</a></div></div></article>
+<article class="card"><div class="thumb" style="background-image:url(thumbs/wikidata-pokemon-colour.png)"></div><div class="body"><h3>Pokemon colours (teaching example)</h3><p>Introductory example: colour distribution of Pokemon.</p><div class="links"><a class="primary" href="wikidata-pokemon-colour.html">View result</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/notebooks/wikidata-pokemon-colour.ipynb">Notebook</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/py/wikidata-pokemon-colour.py">Script</a></div></div></article>
+<article class="card"><div class="thumb" style="background-image:url(thumbs/wikidata-pokemon-mass.png)"></div><div class="body"><h3>Pokemon mass (teaching example)</h3><p>Introductory example: scatter plot of Pokemon mass.</p><div class="links"><a class="primary" href="wikidata-pokemon-mass.html">View result</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/notebooks/wikidata-pokemon-mass.ipynb">Notebook</a> <a href="https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod/blob/main/py/wikidata-pokemon-mass.py">Script</a></div></div></article>
+</div>
+</main>
+<footer>Generated by <code>py/build_docs.py</code>. Result pages are executed notebooks; rebuild them with
+<code>python py/build_docs.py --execute &lt;name&gt;</code>.</footer></body></html>
