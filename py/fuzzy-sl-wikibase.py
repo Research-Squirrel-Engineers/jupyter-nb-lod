@@ -1,15 +1,25 @@
 from SPARQLWrapper import SPARQLWrapper, JSON, POST
+import re
+import numpy as np
 import pandas as pd
+import geopandas as gpd
 import matplotlib.pyplot as plt
+from matplotlib.colors import LinearSegmentedColormap
+import contextily as ctx
 
-def querySparql(query):
-    sparql = SPARQLWrapper("https://fuzzy-sl.wikibase.cloud/query/sparql")
+# Colours: categorical slots of the Research Squirrel Engineers visual style, one-hue ramp for ordered values
+CATEGORICAL = ["#257de0", "#f47230", "#00b894", "#6a4ce2", "#ee7fac", "#f2a600", "#008a17", "#ec4647"]
+BLUES = LinearSegmentedColormap.from_list("blues", ["#cce3fd", "#84b9f3", "#338ced", "#1757ac", "#0e3d7e"])
+ACCENT = "#9a3412"
+plt.rcParams.update({"font.size": 11, "axes.spines.top": False, "axes.spines.right": False})
+
+def querySparql(query, endpoint="https://fuzzy-sl.wikibase.cloud/query/sparql"):
+    sparql = SPARQLWrapper(endpoint)
     sparql.setMethod(POST)  # the fuzzy-sl query service returns no rows for GET requests from SPARQLWrapper
     sparql.setQuery(query)
     sparql.setReturnFormat(JSON)
-    sparql.agent = "jupyter-nb-lod/0.1 (https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod)"  # descriptive User-Agent, as asked by the Wikimedia policy
-    results = sparql.queryAndConvert()
-    return results['results']['bindings']
+    sparql.agent = "jupyter-nb-lod/0.2 (https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod)"
+    return sparql.queryAndConvert()["results"]["bindings"]
 
 def wktToLatLon(geo):
     """Parse 'Point(lon lat)' (optionally prefixed by a globe IRI) into (lat, lon)."""
@@ -21,89 +31,198 @@ def wktToLatLon(geo):
     lon, lat = map(float, inner)
     return lat, lon
 
+def toGeoDataFrame(frame):
+    """GeoDataFrame in Web Mercator (EPSG:3857) from latitude/longitude columns."""
+    frame = frame.dropna(subset=["latitude", "longitude"])
+    return gpd.GeoDataFrame(frame, geometry=gpd.points_from_xy(frame["longitude"], frame["latitude"]), crs="EPSG:4326").to_crs(epsg=3857)
 
-PREFIXES = """PREFIX fslwd: <https://fuzzy-sl.wikibase.cloud/entity/>
+def addBasemap(ax, gdf, minSpan=4000, pad=0.12):
+    """OpenStreetMap basemap; the extent follows the points but is never smaller than minSpan metres."""
+    xmin, ymin, xmax, ymax = gdf.total_bounds
+    dx, dy = max(xmax - xmin, minSpan), max(ymax - ymin, minSpan)
+    cx, cy = (xmin + xmax) / 2, (ymin + ymax) / 2
+    ax.set_xlim(cx - dx * (0.5 + pad), cx + dx * (0.5 + pad))
+    ax.set_ylim(cy - dy * (0.5 + pad), cy + dy * (0.5 + pad))
+    try:
+        ctx.add_basemap(ax, source=ctx.providers.OpenStreetMap.Mapnik, attribution=False)
+    except Exception as exc:  # offline or tile server not reachable: keep the plain map
+        print("Basemap not available:", type(exc).__name__)
+    ax.set_axis_off()
+    ax.text(0.995, 0.005, "\u00a9 OpenStreetMap contributors", transform=ax.transAxes,
+            ha="right", va="bottom", fontsize=7, color="#555555")
+
+
+fuzzySlVocabularyQuery = """
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT ?entity ?label WHERE {
+  ?entity rdfs:label ?label .
+  FILTER(LANG(?label) = "en")
+  FILTER(STRSTARTS(STR(?entity), "https://fuzzy-sl.wikibase.cloud/entity/Q"))
+}
+"""
+
+fuzzySlCoordinatesQuery = """
+PREFIX fslwd: <https://fuzzy-sl.wikibase.cloud/entity/>
 PREFIX fslwdt: <https://fuzzy-sl.wikibase.cloud/prop/direct/>
+PREFIX fslp: <https://fuzzy-sl.wikibase.cloud/prop/>
+PREFIX fslps: <https://fuzzy-sl.wikibase.cloud/prop/statement/>
 PREFIX fslpq: <https://fuzzy-sl.wikibase.cloud/prop/qualifier/>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-"""
 
-# One query per strand
-strandQueries = {}
-strandQueries["Campanian Ignimbrite: geological findspots"] = PREFIXES + """SELECT ?item ?itemLabel ?geo WHERE {
-  ?item fslwdt:P1 fslwd:Q11 .
-  ?item fslwdt:P3 fslwd:Q71 .
-  ?item fslwdt:P4 ?geo .
+SELECT ?item ?itemLabel ?project ?siteType ?spatialType ?category ?geo ?certainty ?locationType ?pointType ?method ?precision WHERE {
+  VALUES ?project { fslwd:Q71 fslwd:Q75 fslwd:Q14 fslwd:Q94 }   # Campanian Ignimbrite, Ogham Stones, Croton, Samian Research
+  ?item fslwdt:P3 ?project .                                      # part of
+  ?item fslp:P4 ?coordinate .                                     # has coordinate (statement node)
+  ?coordinate fslps:P4 ?geo .
   OPTIONAL { ?item rdfs:label ?itemLabel . FILTER(LANG(?itemLabel) = "en") }
-}
-"""
-strandQueries["Ogham Stones: archaeological sites"] = PREFIXES + """SELECT ?item ?itemLabel ?geo WHERE {
-  ?item fslwdt:P1 fslwd:Q10 .
-  ?item fslwdt:P3 fslwd:Q75 .
-  ?item fslwdt:P4 ?geo .
-  OPTIONAL { ?item rdfs:label ?itemLabel . FILTER(LANG(?itemLabel) = "en") }
-}
-"""
-strandQueries["Silver Coinage of Croton: archaeological sites"] = PREFIXES + """SELECT ?item ?itemLabel ?geo WHERE {
-  ?item fslwdt:P1 fslwd:Q10 .
-  ?item fslwdt:P3 fslwd:Q14 .
-  ?item fslwdt:P4 ?geo .
-  OPTIONAL { ?item rdfs:label ?itemLabel . FILTER(LANG(?itemLabel) = "en") }
-}
-"""
-strandQueries["Samian Research: archaeological sites"] = PREFIXES + """SELECT ?item ?itemLabel ?geo WHERE {
-  ?item fslwdt:P1 fslwd:Q10 .
-  ?item fslwdt:P3 fslwd:Q94 .
-  ?item fslwdt:P4 ?geo .
-  OPTIONAL { ?item rdfs:label ?itemLabel . FILTER(LANG(?itemLabel) = "en") }
+  OPTIONAL { ?item fslwdt:P1 ?siteType . }                        # instance of (Site Type, Q3)
+  OPTIONAL { ?item fslwdt:P8 ?spatialType . }                     # has spatial type (Q4)
+  OPTIONAL { ?item fslwdt:P26 ?category . }                       # has spatial category (Q91)
+  OPTIONAL { ?coordinate fslpq:P5 ?certainty . }                  # qualifier: certainty level (Q6)
+  OPTIONAL { ?coordinate fslpq:P24 ?locationType . }              # qualifier: location type (Q81)
+  OPTIONAL { ?coordinate fslpq:P33 ?pointType . }                 # qualifier: point type (Q125)
+  OPTIONAL { ?coordinate fslpq:P7 ?method . }                     # qualifier: method used (Q7)
+  OPTIONAL { ?coordinate fslpq:P23 ?precision . }                 # qualifier: WGS precision
 }
 """
 
-# Fetch data for every strand and collect it in one DataFrame
-data = []
-for strand, query in strandQueries.items():
-    results = querySparql(query)
-    print(f"{strand}: {len(results)} rows")
-    for result in results:
-        lat, lon = wktToLatLon(result.get("geo", {}).get("value", None))
-        data.append({
-            "strand": strand,
-            "item": result.get("item", {}).get("value", None),
-            "itemLabel": result.get("itemLabel", {}).get("value", None),
-            "latitude": lat,
-            "longitude": lon,
-        })
+# English labels of all vocabulary items (Q-IDs), e.g. certainty levels, point types, projects
+labels = {r["entity"]["value"]: r["label"]["value"] for r in querySparql(fuzzySlVocabularyQuery)}
 
-df = pd.DataFrame(data)
+def label(result, key, default="not specified"):
+    iri = result.get(key, {}).get("value")
+    return labels.get(iri, iri.rsplit("/", 1)[-1]) if iri else default
 
-# Check if DataFrame is populated
+def parsePrecision(result):
+    """Precision qualifier as number; the Wikibase stores it as text such as '±0.000001°'."""
+    match = re.search(r"\d+(?:\.\d+)?(?:[eE][-+]?\d+)?", result.get("precision", {}).get("value", ""))
+    return float(match.group()) if match else np.nan
+
+def qnum(result, key):
+    """Number of the Q-ID (creation order of the vocabulary item); 9999 if the value is missing."""
+    iri = result.get(key, {}).get("value")
+    return int(iri.rsplit("Q", 1)[-1]) if iri else 9999
+
+rows = []
+for r in querySparql(fuzzySlCoordinatesQuery):
+    lat, lon = wktToLatLon(r.get("geo", {}).get("value"))
+    rows.append({
+        "item": r["item"]["value"],
+        "itemLabel": r.get("itemLabel", {}).get("value"),
+        "project": label(r, "project"),
+        "siteType": label(r, "siteType"),
+        "spatialType": label(r, "spatialType"),
+        "category": label(r, "category"),
+        "certainty": label(r, "certainty"),
+        "certaintyQ": qnum(r, "certainty"),
+        "locationType": label(r, "locationType"),
+        "pointType": label(r, "pointType"),
+        "pointTypeQ": qnum(r, "pointType"),
+        "method": label(r, "method"),
+        "precision": parsePrecision(r),
+        "latitude": lat,
+        "longitude": lon,
+    })
+
+df = pd.DataFrame(rows).drop_duplicates()
 if df.empty:
     print("No data retrieved from the query.")
 else:
-    print(df.groupby("strand")["item"].nunique())
+    projects = list(df["project"].value_counts().index)
+
+    def ordered(column):
+        """Values of a vocabulary column in the order of their Q-IDs; 'not specified' last."""
+        return list(df.groupby(column)[column + "Q"].min().sort_values().index)
+
+    projectColor = dict(zip(projects, CATEGORICAL))       # one fixed colour per project in all charts
+    print(df.groupby("project")["item"].nunique().rename("items").to_frame().join(df.groupby("project").size().rename("coordinates")))
     print(df.head())
 
-# Number of items per strand
 if not df.empty:
-    counts = df.groupby("strand")["item"].nunique().sort_values(ascending=False)
-    plt.figure(figsize=(12, 6))
-    counts.plot(kind="bar", color="#9a3412")
-    plt.title("Georeferenced Items per Strand in the fuzzy-sl Wikibase", fontsize=16)
-    plt.xlabel("Strand", fontsize=14)
-    plt.ylabel("Number of items", fontsize=14)
-    plt.xticks(rotation=30, ha="right")
+    counts = df.groupby("project").agg(items=("item", "nunique"), coordinates=("latitude", "size")).loc[projects[::-1]]
+    fig, ax = plt.subplots(figsize=(10, 4.5))
+    ypos = np.arange(len(counts))
+    ax.barh(ypos + 0.18, counts["items"], height=0.34, color=[projectColor[p] for p in counts.index], label="Items")
+    ax.barh(ypos - 0.18, counts["coordinates"], height=0.34, color=[projectColor[p] for p in counts.index], alpha=0.45, label="Coordinates")
+    ax.set_yticks(ypos, counts.index)
+    for y, (a, b) in enumerate(zip(counts["items"], counts["coordinates"])):
+        ax.text(a + 0.3, y + 0.18, str(a), va="center", fontsize=10)
+        ax.text(b + 0.3, y - 0.18, str(b), va="center", fontsize=10)
+    ax.set_title("fuzzy-sl Wikibase: items and coordinates per project (solid = items, light = coordinates)", loc="left", fontsize=13)
     plt.tight_layout()
     plt.show()
 
-# Simple map of all coordinates, coloured by strand
 if not df.empty:
-    pts = df.dropna(subset=["latitude", "longitude"]).drop_duplicates(["strand", "item", "latitude", "longitude"])
-    plt.figure(figsize=(12, 8))
-    for strand, group in pts.groupby("strand"):
-        plt.scatter(group["longitude"], group["latitude"], s=25, alpha=0.7, label=strand)
-    plt.title("fuzzy-sl Wikibase: coordinates (P4)", fontsize=16)
-    plt.xlabel("Longitude")
-    plt.ylabel("Latitude")
-    plt.legend(loc="best", fontsize=9)
+    fig, axes = plt.subplots(1, 2, figsize=(14, 5), sharey=True)
+    for ax, column, title in ((axes[0], "certainty", "Certainty level (qualifier P5)"), (axes[1], "pointType", "Point type (qualifier P33)")):
+        table = df.pivot_table(index="project", columns=column, values="item", aggfunc="size", fill_value=0).loc[projects[::-1]]
+        order = [v for v in ordered(column) if v in table.columns]
+        colors = ["#bbbbbb" if v == "not specified" else c for v, c in zip(order, BLUES(np.linspace(0.25, 0.95, len(order))))]
+        left = np.zeros(len(table))
+        for color, name in zip(colors, order):
+            ax.barh(table.index, table[name], left=left, color=color, edgecolor="white", linewidth=1.5, label=name)
+            left += table[name].values
+        ax.set_title(title, loc="left", fontsize=12)
+        ax.set_xlabel("Number of coordinates")
+        ax.legend(fontsize=8, loc="lower right", frameon=False)
+    plt.tight_layout()
+    plt.show()
+
+if not df.empty:
+    fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+    items = df.drop_duplicates("item")
+    table = items.pivot_table(index="category", columns="project", values="item", aggfunc="size", fill_value=0)
+    table = table.loc[table.sum(axis=1).sort_values().index]
+    left = np.zeros(len(table))
+    for project in projects:
+        if project in table:
+            axes[0].barh(table.index, table[project], left=left, color=projectColor[project], edgecolor="white", linewidth=1.5, label=project)
+            left += table[project].values
+    axes[0].set_title("Items per spatial category (P26)", loc="left", fontsize=12)
+    axes[0].set_xlabel("Number of items")
+    axes[0].legend(fontsize=8, frameon=False, loc="lower right")
+    withPrecision = df[df["precision"] > 0]
+    if withPrecision.empty:
+        axes[1].text(0.5, 0.5, "no precision values", ha="center")
+    else:
+        groups = [withPrecision.loc[withPrecision["project"] == p, "precision"] for p in projects]
+        box = axes[1].boxplot(groups, tick_labels=projects, vert=False, patch_artist=True, widths=0.5)
+        for patch, project in zip(box["boxes"], projects):
+            patch.set(facecolor=projectColor[project], alpha=0.8)
+        axes[1].set_xscale("log")
+        axes[1].set_title("Precision of the coordinates (qualifier P23, degrees)", loc="left", fontsize=12)
+        axes[1].set_xlabel("WGS precision (log scale; smaller = more precise)")
+    plt.tight_layout()
+    plt.show()
+
+if not df.empty:
+    gdf = toGeoDataFrame(df.drop_duplicates(["item", "latitude", "longitude"]))
+    fig, ax = plt.subplots(figsize=(12, 9))
+    addBasemap(ax, gdf, minSpan=200000, pad=0.08)
+    for project in projects:
+        sub = gdf[gdf["project"] == project]
+        ax.scatter(sub.geometry.x, sub.geometry.y, s=70, color=projectColor[project], edgecolor="white", linewidth=1.2,
+                   alpha=0.9, label=f"{project} ({len(sub)})", zorder=3)
+    ax.legend(title="Project (coordinates)", loc="upper left", frameon=True, fontsize=9)
+    ax.set_title("fuzzy-sl Wikibase: georeferenced items by project", loc="left", fontsize=14)
+    plt.tight_layout()
+    plt.show()
+
+if not df.empty:
+    levels = ordered("certainty")          # order of the vocabulary items (Q-IDs): light = first, dark = last
+    levelColor = {v: ("#bbbbbb" if v == "not specified" else c) for v, c in zip(levels, BLUES(np.linspace(0.25, 0.95, len(levels))))}
+    fig, axes = plt.subplots(2, 2, figsize=(13, 11))
+    for ax, project in zip(axes.ravel(), projects):
+        sub = toGeoDataFrame(df[df["project"] == project].drop_duplicates(["item", "latitude", "longitude"]))
+        addBasemap(ax, sub, minSpan=20000)
+        for level in levels:
+            part = sub[sub["certainty"] == level]
+            if len(part):
+                ax.scatter(part.geometry.x, part.geometry.y, s=80, color=levelColor[level], edgecolor="white",
+                           linewidth=1.2, label=f"{level} ({len(part)})", zorder=3)
+        ax.legend(title="Certainty level", fontsize=8, loc="upper left", frameon=True)
+        ax.set_title(project, loc="left", fontsize=12)
+    fig.suptitle("Certainty level of the coordinates (qualifier P5), by project", x=0.02, ha="left", fontsize=14)
     plt.tight_layout()
     plt.show()

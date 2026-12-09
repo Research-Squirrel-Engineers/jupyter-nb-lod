@@ -1,0 +1,18 @@
+# Everything needed to run the notebooks in notebooks/, the scripts in py/ and py/build_docs.py
+SPARQLWrapper
+rdflib
+pandas
+numpy
+matplotlib
+geopandas
+shapely
+contextily
+scipy
+wordcloud
+Pillow
+# Jupyter and building the result pages in docs/
+jupyterlab
+ipykernel
+nbformat
+nbclient
+nbconvert

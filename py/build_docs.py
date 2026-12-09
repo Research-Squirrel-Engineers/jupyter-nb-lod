@@ -7,7 +7,7 @@ Usage (from the repository root):
     python py/build_docs.py --execute fuzzy-sl-wikibase wikidata-reindeers-alta
     python py/build_docs.py --all                # execute every notebook (needs network access)
 
-Executing notebooks needs: pip install -r requirements-docs.txt
+Executing notebooks needs: pip install -r requirements.txt
 The notebooks run in notebooks/ and are not modified; their HTML export (with output) goes to docs/<name>.html.
 """
 import argparse
@@ -80,10 +80,30 @@ a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:under
 footer { padding:36px 20px 48px; color:var(--muted); font-size:.85rem; }
 """
 
-NAV = ('<div style="font-family:system-ui,sans-serif;font-size:14px;padding:8px 16px;background:#f7f1e6;'
-       'border-bottom:1px solid #e6dccb"><a href="index.html" style="color:#9a3412">&larr; Index</a> '
-       '&middot; <a href="{repo}/blob/main/notebooks/{stem}.ipynb" style="color:#9a3412">Notebook on GitHub</a> '
-       '&middot; <span style="color:#6b5d4f">executed {when}</span></div>')
+NAV = ('<nav class="rse-nav"><a href="index.html">&larr; Index</a>'
+       '<a href="{repo}/blob/main/notebooks/{stem}.ipynb">Notebook on GitHub</a>'
+       '<button type="button" onclick="document.body.classList.toggle(\'hide-code\')">Show / hide code</button>'
+       '<span>executed {when}</span></nav>')
+
+# Result pages: report layout (centered column, no cell prompts), code cells collapsed by default
+PAGE_CSS = """<style>
+body.jp-Notebook { max-width: 1000px; margin: 0 auto; padding: 0 20px 64px; background: #fff;
+  font-family: "Fira Sans","Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif; line-height: 1.55; }
+.jp-InputPrompt, .jp-OutputPrompt, .jp-Collapser { display: none !important; }
+body.hide-code .jp-CodeCell > .jp-Cell-inputWrapper { display: none; }
+body.jp-Notebook h1 { margin-top: 28px; font-size: 1.9rem; }
+body.jp-Notebook h2 { margin-top: 36px; padding-bottom: 6px; border-bottom: 2px solid #9a3412; font-size: 1.3rem; }
+.jp-RenderedImage img { max-width: 100%; height: auto; border: 1px solid #e6dccb; border-radius: 8px; }
+.jp-OutputArea-output pre { overflow-x: auto; font-size: 12px; background: #faf6ee; padding: 8px 10px; border-radius: 6px; }
+.jp-InputArea { border: 1px solid #e6dccb; border-radius: 6px; }
+.jp-MarkdownCell .jp-InputArea, .jp-MarkdownCell .jp-Cell-inputWrapper, .jp-OutputArea-child { border: none !important; }
+.jp-OutputArea-output, .jp-RenderedImage { overflow: visible !important; }
+.rse-nav { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center;
+  margin: 0 -20px; padding: 10px 20px; background: #f7f1e6; border-bottom: 1px solid #e6dccb; font-size: 14px; color: #6b5d4f; }
+.rse-nav a { color: #9a3412; text-decoration: none; } .rse-nav a:hover { text-decoration: underline; }
+.rse-nav button { font: inherit; color: #9a3412; background: #fff; border: 1px solid #9a3412; border-radius: 6px; padding: 2px 10px; cursor: pointer; }
+.rse-nav span { margin-left: auto; }
+</style>"""
 
 
 def notebook_stems():
@@ -110,6 +130,8 @@ def execute_and_export(stem, timeout):
     NotebookClient(nb, timeout=timeout, kernel_name="python3", resources={"metadata": {"path": str(NB_DIR)}}).execute()
     body, _ = HTMLExporter(template_name="lab").from_notebook_node(nb)
     nav = NAV.format(repo=REPO_URL, stem=stem, when=time.strftime("%Y-%m-%d"))
+    body = body.replace("</head>", PAGE_CSS + "</head>", 1)
+    body = re.sub(r"<body([^>]*)class=\"jp-Notebook\"", r'<body\1class="jp-Notebook hide-code"', body, count=1)
     body = re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + nav, body, count=1)
     (DOCS / f"{stem}.html").write_text(body, encoding="utf-8")
     return first_png(nb)

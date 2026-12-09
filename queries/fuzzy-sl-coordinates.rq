@@ -1,0 +1,22 @@
+PREFIX fslwd: <https://fuzzy-sl.wikibase.cloud/entity/>
+PREFIX fslwdt: <https://fuzzy-sl.wikibase.cloud/prop/direct/>
+PREFIX fslp: <https://fuzzy-sl.wikibase.cloud/prop/>
+PREFIX fslps: <https://fuzzy-sl.wikibase.cloud/prop/statement/>
+PREFIX fslpq: <https://fuzzy-sl.wikibase.cloud/prop/qualifier/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT ?item ?itemLabel ?project ?siteType ?spatialType ?category ?geo ?certainty ?locationType ?pointType ?method ?precision WHERE {
+  VALUES ?project { fslwd:Q71 fslwd:Q75 fslwd:Q14 fslwd:Q94 }   # Campanian Ignimbrite, Ogham Stones, Croton, Samian Research
+  ?item fslwdt:P3 ?project .                                      # part of
+  ?item fslp:P4 ?coordinate .                                     # has coordinate (statement node)
+  ?coordinate fslps:P4 ?geo .
+  OPTIONAL { ?item rdfs:label ?itemLabel . FILTER(LANG(?itemLabel) = "en") }
+  OPTIONAL { ?item fslwdt:P1 ?siteType . }                        # instance of (Site Type, Q3)
+  OPTIONAL { ?item fslwdt:P8 ?spatialType . }                     # has spatial type (Q4)
+  OPTIONAL { ?item fslwdt:P26 ?category . }                       # has spatial category (Q91)
+  OPTIONAL { ?coordinate fslpq:P5 ?certainty . }                  # qualifier: certainty level (Q6)
+  OPTIONAL { ?coordinate fslpq:P24 ?locationType . }              # qualifier: location type (Q81)
+  OPTIONAL { ?coordinate fslpq:P33 ?pointType . }                 # qualifier: point type (Q125)
+  OPTIONAL { ?coordinate fslpq:P7 ?method . }                     # qualifier: method used (Q7)
+  OPTIONAL { ?coordinate fslpq:P23 ?precision . }                 # qualifier: WGS precision
+}
