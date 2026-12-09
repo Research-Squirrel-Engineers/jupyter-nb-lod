@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 NB_DIR = ROOT / "notebooks"
 DOCS = ROOT / "docs"
 THUMBS = DOCS / "thumbs"
+FIGS = DOCS / "figures"
 REPO_URL = "https://github.com/Research-Squirrel-Engineers/jupyter-nb-lod"
 
 # Order and wording of the index page: (group, [(notebook stem, title, short description)])
@@ -100,10 +101,12 @@ body.jp-Notebook h2 { margin-top: 36px; padding-bottom: 6px; border-bottom: 2px 
 .jp-InputArea { border: 1px solid #e6dccb; border-radius: 6px; }
 .jp-MarkdownCell .jp-InputArea, .jp-MarkdownCell .jp-Cell-inputWrapper, .jp-OutputArea-child { border: none !important; }
 .jp-OutputArea-output, .jp-RenderedImage { overflow: visible !important; }
+.jp-OutputArea-output:has(> .rse-dl) { display: block; flex: 1 1 auto; min-width: 0; }
 .rse-dl { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 2px 0 18px; font-size: 13px; color: #6b5d4f; }
-.rse-dl button { font: inherit; color: #9a3412; background: #fff; border: 1px solid #9a3412; border-radius: 6px; padding: 1px 10px; cursor: pointer; }
+.rse-dl a { color: #9a3412; background: #fff; border: 1px solid #9a3412; border-radius: 6px; padding: 1px 10px; text-decoration: none; }
+.rse-dl a:hover { background: #fdf0e6; }
 .rse-dl span { font-style: italic; }
-.jp-RenderedSVG svg { max-width: 100%; height: auto; border: 1px solid #e6dccb; border-radius: 8px; }
+.jp-RenderedImage img, .jp-RenderedSVG img { max-width: 100% !important; height: auto !important; }
 .rse-nav { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center;
   margin: 0 -20px; padding: 10px 20px; background: #f7f1e6; border-bottom: 1px solid #e6dccb; font-size: 14px; color: #6b5d4f; }
 .rse-nav a { color: #9a3412; text-decoration: none; } .rse-nav a:hover { text-decoration: underline; }
@@ -138,56 +141,52 @@ SETUP_CELL = (
     "    import matplotlib as mpl\n    mpl.rcParams['svg.hashsalt'] = 'jupyter-nb-lod'\n"
     "except Exception:\n    pass\n")
 
-# Download buttons below every figure: PNG (and SVG where the page contains the vector figure)
-PAGE_JS = """<script>
-(function () {
-  var STEM = "__STEM__";
-  function save(href, name) { var a = document.createElement("a"); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
-  function saveBlob(blob, name) { var url = URL.createObjectURL(blob); save(url, name); setTimeout(function () { URL.revokeObjectURL(url); }, 2000); }
-  function svgText(svg) { return new XMLSerializer().serializeToString(svg); }
-  function svgToPng(svg, scale, done) {
-    var vb = svg.viewBox.baseVal, w = vb && vb.width ? vb.width : svg.getBoundingClientRect().width, h = vb && vb.height ? vb.height : svg.getBoundingClientRect().height;
-    var img = new Image();
-    img.onload = function () {
-      var c = document.createElement("canvas"); c.width = Math.round(w * scale); c.height = Math.round(h * scale);
-      var ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
-      c.toBlob(done, "image/png");
-    };
-    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgText(svg));
-  }
-  function imgToPng(img, scale, done) {
-    var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
-    var c = document.createElement("canvas"); c.width = Math.round(w * scale); c.height = Math.round(h * scale);
-    var ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
-    c.toBlob(done, "image/png");
-  }
-  function addButtons() {
-    var boxes = document.querySelectorAll(".jp-RenderedImage, .jp-RenderedSVG");
-    boxes.forEach(function (box, i) {
-      var n = i + 1, name = STEM + "-figure-" + n, bar = document.createElement("div"); bar.className = "rse-dl";
-      function button(label, fn) { var b = document.createElement("button"); b.type = "button"; b.textContent = label; b.onclick = fn; bar.appendChild(b); }
-      var img = box.querySelector("img"), svg = box.querySelector("svg");
-      bar.appendChild(document.createTextNode("Download figure " + n + ": "));
-      if (img && img.src.indexOf("data:image/svg+xml") === 0) {
-        button("SVG", function () { save(img.src, name + ".svg"); });
-        button("PNG", function () { imgToPng(img, 3, function (blob) { saveBlob(blob, name + ".png"); }); });
-      } else if (svg) {
-        button("SVG", function () { saveBlob(new Blob([svgText(svg)], { type: "image/svg+xml" }), name + ".svg"); });
-        button("PNG", function () { svgToPng(svg, 3, function (blob) { saveBlob(blob, name + ".png"); }); });
-      } else if (img) {
-        button("PNG", function () { save(img.src, name + ".png"); });
-        var note = document.createElement("span"); note.textContent = "SVG after executing the notebook again"; bar.appendChild(note);
-      }
-      box.parentNode.insertBefore(bar, box.nextSibling);
-    });
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addButtons); else addButtons();
-})();
-</script>"""
+# Figures are stored as files in docs/figures/ and linked: the page stays small and the
+# download links are plain <a download> (they work without JavaScript, also in previews).
+FIG_BOX = re.compile(r'(<div class="jp-Rendered(?:Image|SVG)[^>]*>\s*<img\b[^>]*?)src="(data:image/(png|svg\+xml);base64,([^"]+))"([^>]*>\s*</div>)', re.S)
+FIG_BAR = re.compile(r'\s*<div class="rse-dl">.*?</div>', re.S)
+FIG_REF = re.compile(r'(<div class="jp-Rendered(?:Image|SVG)[^>]*>\s*<img\b[^>]*?src="figures/([^"]+)"[^>]*>)(\s*</div>)', re.S)
 
 
-def restyle(page, stem, when=None):
+def externalize_figures(page, stem, pngs=None):
+    """Move embedded figure images to docs/figures/<stem>-figure-N.(svg|png); a PNG twin is kept next to each SVG."""
+    pngs = list(pngs or [])
+    count = [0]
+
+    def repl(m):
+        count[0] += 1
+        n, kind = count[0], m.group(3)
+        ext = "svg" if kind.startswith("svg") else "png"
+        FIGS.mkdir(exist_ok=True)
+        (FIGS / f"{stem}-figure-{n}.{ext}").write_bytes(base64.b64decode(m.group(4)))
+        if ext == "svg" and len(pngs) >= n and pngs[n - 1]:
+            (FIGS / f"{stem}-figure-{n}.png").write_bytes(pngs[n - 1])
+        return f'{m.group(1)}src="figures/{stem}-figure-{n}.{ext}"{m.group(5)}'
+
+    return FIG_BOX.sub(repl, page)
+
+
+def add_download_bars(page):
+    page = FIG_BAR.sub("", page)
+
+    def bar(m):
+        name = m.group(2)
+        base = name.rsplit(".", 1)[0]
+        links = []
+        if name.endswith(".svg"):
+            links.append(f'<a href="figures/{base}.svg" download>SVG</a>')
+        if (FIGS / f"{base}.png").exists():
+            links.append(f'<a href="figures/{base}.png" download>PNG</a>')
+        note = "" if name.endswith(".svg") else "<span>SVG after executing the notebook again</span>"
+        n = base.rsplit("-", 1)[1]
+        return m.group(1) + f'\n<div class="rse-dl">Download figure {n}: {" ".join(links)} {note}</div>' + m.group(3)
+
+    return FIG_REF.sub(bar, page)
+
+
+def restyle(page, stem, when=None, pngs=None):
     """Give an exported notebook page the report layout (idempotent; keeps the date of an earlier run)."""
+    page = add_download_bars(externalize_figures(page, stem, pngs))
     old = re.search(re.escape(MARK_NAV[0]) + r".*?executed (\d{4}-\d{2}-\d{2})", page, flags=re.S)
     when = when or (old.group(1) if old else None)
     for start, end in (MARK_CSS, MARK_NAV):
@@ -196,7 +195,7 @@ def restyle(page, stem, when=None):
     if "hide-code" not in tag:  # code cells are folded by default
         new = tag.replace('class="', 'class="hide-code ', 1) if 'class="' in tag else tag[:-1] + ' class="jp-Notebook hide-code">'
         page = page.replace(tag, new, 1)
-    page = page.replace("</head>", MARK_CSS[0] + PAGE_CSS + PAGE_JS.replace("__STEM__", stem) + MARK_CSS[1] + "</head>", 1)
+    page = page.replace("</head>", MARK_CSS[0] + PAGE_CSS + MARK_CSS[1] + "</head>", 1)
     nav = NAV.format(repo=REPO_URL, stem=stem, when=f"<span>executed {when}</span>" if when else "")
     return re.sub(r"(<body\b[^>]*>)", lambda m: m.group(1) + MARK_NAV[0] + nav + MARK_NAV[1], page, count=1, flags=re.S)
 
@@ -220,8 +219,21 @@ def execute_and_export(stem, timeout):
     exporter = HTMLExporter(template_name="lab")
     exporter.register_preprocessor(TagRemovePreprocessor(remove_cell_tags={"remove_cell"}), enabled=True)
     body, _ = exporter.from_notebook_node(nb)
-    (DOCS / f"{stem}.html").write_text(restyle(body, stem, time.strftime("%Y-%m-%d")), encoding="utf-8")
+    (DOCS / f"{stem}.html").write_text(restyle(body, stem, time.strftime("%Y-%m-%d"), svg_twins(nb)), encoding="utf-8")
     return first_png(nb)
+
+
+def svg_twins(nb):
+    """PNG twin (or None) for every image output, in page order."""
+    twins = []
+    for cell in nb["cells"]:
+        for out in cell.get("outputs", []) if cell["cell_type"] == "code" else []:
+            data = out.get("data", {})
+            if "image/svg+xml" in data:
+                twins.append(base64.b64decode(data["image/png"]) if "image/png" in data else None)
+            elif "image/png" in data:
+                twins.append(None)
+    return twins
 
 
 def first_png(nb):

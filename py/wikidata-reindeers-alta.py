@@ -65,9 +65,9 @@ def addBasemap(ax, gdf, minSpan=4000, pad=0.12):
     ax.set_aspect("equal", adjustable="box")      # contextily uses the aspect of the axes for the image
     try:
         try:
-            ctx.add_basemap(ax, source=ctx.providers.OpenStreetMap.Mapnik, attribution=False, zoom_adjust=1)
+            ctx.add_basemap(ax, source=ctx.providers.OpenStreetMap.HOT, attribution=False, zoom_adjust=1)
         except TypeError:                           # older contextily without zoom_adjust
-            ctx.add_basemap(ax, source=ctx.providers.OpenStreetMap.Mapnik, attribution=False)
+            ctx.add_basemap(ax, source=ctx.providers.OpenStreetMap.HOT, attribution=False)
     except Exception as exc:  # offline or tile server not reachable: keep the plain map
         print("Basemap not available:", type(exc).__name__)
     ax.set_axis_off()
