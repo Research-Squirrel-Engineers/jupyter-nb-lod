@@ -17,7 +17,7 @@ except Exception:
 CATEGORICAL = ["#257de0", "#f47230", "#00b894", "#6a4ce2", "#ee7fac", "#f2a600", "#008a17", "#ec4647"]
 BLUES = LinearSegmentedColormap.from_list("blues", ["#cce3fd", "#84b9f3", "#338ced", "#1757ac", "#0e3d7e"])
 ACCENT = "#9a3412"
-plt.rcParams.update({"font.size": 11, "axes.spines.top": False, "axes.spines.right": False})
+plt.rcParams.update({"font.size": 11, "axes.spines.top": False, "axes.spines.right": False, "figure.dpi": 130})  # 130 dpi: sharp maps
 
 def querySparql(query, endpoint="https://fuzzy-sl.wikibase.cloud/query/sparql"):
     sparql = SPARQLWrapper(endpoint)
@@ -42,20 +42,32 @@ def toGeoDataFrame(frame):
     frame = frame.dropna(subset=["latitude", "longitude"])
     return gpd.GeoDataFrame(frame, geometry=gpd.points_from_xy(frame["longitude"], frame["latitude"]), crs="EPSG:4326").to_crs(epsg=3857)
 
+MAP_ASPECT = 4 / 3   # width : height of all map panels
+
 def addBasemap(ax, gdf, minSpan=4000, pad=0.12):
-    """OpenStreetMap basemap; the extent follows the points but is never smaller than minSpan metres."""
+    """OpenStreetMap basemap in Web Mercator (EPSG:3857) without distortion: equal aspect, extent follows the points
+    (at least minSpan metres, padded, widened to MAP_ASPECT), one zoom level sharper than contextily's default."""
     xmin, ymin, xmax, ymax = gdf.total_bounds
-    dx, dy = max(xmax - xmin, minSpan), max(ymax - ymin, minSpan)
+    dx, dy = max(xmax - xmin, minSpan) * (1 + 2 * pad), max(ymax - ymin, minSpan) * (1 + 2 * pad)
+    if dx / dy < MAP_ASPECT:
+        dx = dy * MAP_ASPECT
+    else:
+        dy = dx / MAP_ASPECT
     cx, cy = (xmin + xmax) / 2, (ymin + ymax) / 2
-    ax.set_xlim(cx - dx * (0.5 + pad), cx + dx * (0.5 + pad))
-    ax.set_ylim(cy - dy * (0.5 + pad), cy + dy * (0.5 + pad))
+    ax.set_xlim(cx - dx / 2, cx + dx / 2)
+    ax.set_ylim(cy - dy / 2, cy + dy / 2)
+    ax.set_aspect("equal", adjustable="box")      # contextily uses the aspect of the axes for the image
     try:
-        ctx.add_basemap(ax, source=ctx.providers.OpenStreetMap.Mapnik, attribution=False)
+        try:
+            ctx.add_basemap(ax, source=ctx.providers.OpenStreetMap.Mapnik, attribution=False, zoom_adjust=1)
+        except TypeError:                           # older contextily without zoom_adjust
+            ctx.add_basemap(ax, source=ctx.providers.OpenStreetMap.Mapnik, attribution=False)
     except Exception as exc:  # offline or tile server not reachable: keep the plain map
         print("Basemap not available:", type(exc).__name__)
     ax.set_axis_off()
     ax.text(0.995, 0.005, "\u00a9 OpenStreetMap contributors", transform=ax.transAxes,
-            ha="right", va="bottom", fontsize=7, color="#555555")
+            ha="right", va="bottom", fontsize=7, color="#555555",
+            bbox={"facecolor": "white", "alpha": 0.7, "edgecolor": "none", "pad": 1.5})
 
 
 fuzzySlVocabularyQuery = """
@@ -204,7 +216,7 @@ if not df.empty:
 
 if not df.empty:
     gdf = toGeoDataFrame(df.drop_duplicates(["item", "latitude", "longitude"]))
-    fig, ax = plt.subplots(figsize=(12, 9))
+    fig, ax = plt.subplots(figsize=(12, 9.4))
     addBasemap(ax, gdf, minSpan=200000, pad=0.08)
     for project in projects:
         sub = gdf[gdf["project"] == project]
@@ -218,7 +230,7 @@ if not df.empty:
 if not df.empty:
     levels = ordered("certainty")          # order of the vocabulary items (Q-IDs): light = first, dark = last
     levelColor = {v: ("#bbbbbb" if v == "not specified" else c) for v, c in zip(levels, BLUES(np.linspace(0.25, 0.95, len(levels))))}
-    fig, axes = plt.subplots(2, 2, figsize=(13, 11))
+    fig, axes = plt.subplots(2, 2, figsize=(13, 10.4))
     for ax, project in zip(axes.ravel(), projects):
         sub = toGeoDataFrame(df[df["project"] == project].drop_duplicates(["item", "latitude", "longitude"]))
         addBasemap(ax, sub, minSpan=20000)
