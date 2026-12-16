@@ -1,0 +1,9 @@
+PREFIX geolod: <http://w3id.org/geo-lod/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+SELECT ?item ?category ?note WHERE {
+  geolod:CI_Archaeological_Collection rdfs:member ?item .
+  OPTIONAL { ?item geolod:archaeologicalCategory ?category . }
+  OPTIONAL { ?item skos:note ?note . }
+}

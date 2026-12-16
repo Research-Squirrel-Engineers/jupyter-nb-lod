@@ -50,7 +50,7 @@ GROUPS = [
     ]),
     ("fuzzy-sl Wikibase", [
         ("fuzzy-sl-wikibase", "fuzzy-sl Wikibase: four strands", "Campanian Ignimbrite findspots and the sites of Ogham Stones, Silver Coinage of Croton and Samian Research."),
-        ("solidpod-ci", "Campanian Ignimbrite sites from a Solid Pod", "The same kind of findspots, read from a Solid Pod instead of a SPARQL endpoint."),
+        ("rocrate-ci", "Campanian Ignimbrite findspots from an RO-Crate", "CI findspots of the geo-lod project, read from a versioned RO-Crate on Zenodo and queried with SPARQL."),
     ]),
     ("More examples", [
         ("wikidata-chieti-acheosites-map", "Archaeological sites in Chieti", "Map of archaeological sites in the province of Chieti."),

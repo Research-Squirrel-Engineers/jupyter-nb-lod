@@ -1,0 +1,15 @@
+PREFIX geolod: <http://w3id.org/geo-lod/>
+PREFIX geo: <http://www.opengis.net/ont/geosparql#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT ?item ?label ?geo ?certainty
+       (GROUP_CONCAT(DISTINCT STRAFTER(STR(?type), "ontology/"); separator=", ") AS ?spatialType)
+WHERE {
+  ?item a geolod:CIFindspot ;
+        rdfs:label ?label ;
+        geolod:hasSpatialType ?type ;
+        geolod:hasCertaintyLevel ?level ;
+        geo:hasGeometry/geo:asWKT ?geo .
+  BIND(STRAFTER(STR(?level), "ontology/") AS ?certainty)
+}
+GROUP BY ?item ?label ?geo ?certainty
